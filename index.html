@@ -1,0 +1,2919 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Smart Grain Guard — AI + IoT Grain Storage Platform</title>
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;600;700&display=swap" rel="stylesheet" />
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'system-ui', 'sans-serif'],
+            mono: ['JetBrains Mono', 'monospace'],
+          },
+          colors: {
+            forest: {
+              50: '#ecfdf5',
+              100: '#d1fae5',
+              200: '#a7f3d0',
+              600: '#059669',
+              700: '#047857',
+              800: '#065f46',
+              900: '#064e3b',
+              950: '#022c22',
+            },
+          },
+          keyframes: {
+            ledGreen: {
+              '0%, 100%': { boxShadow: '0 0 0 2px rgba(16, 185, 129, 0.25), 0 0 10px rgba(16, 185, 129, 0.65)' },
+              '50%': { boxShadow: '0 0 0 4px rgba(16, 185, 129, 0.35), 0 0 16px rgba(16, 185, 129, 0.9)' },
+            },
+            ledRed: {
+              '0%, 100%': { boxShadow: '0 0 0 2px rgba(239, 68, 68, 0.25), 0 0 10px rgba(239, 68, 68, 0.7)' },
+              '50%': { boxShadow: '0 0 0 4px rgba(239, 68, 68, 0.4), 0 0 18px rgba(239, 68, 68, 0.95)' },
+            },
+          },
+          animation: {
+            'led-green': 'ledGreen 2s ease-in-out infinite',
+            'led-red': 'ledRed 1s ease-in-out infinite',
+          },
+        },
+      },
+    };
+  </script>
+  <style>
+    html, body { overflow-x: hidden; }
+    .nav-item-active {
+      background: linear-gradient(90deg, rgba(16, 185, 129, 0.22), rgba(16, 185, 129, 0.08));
+      color: #ffffff;
+      border-left: 3px solid #34d399;
+    }
+    .scrollbar-thin::-webkit-scrollbar { width: 6px; height: 6px; }
+    .scrollbar-thin::-webkit-scrollbar-track { background: transparent; }
+    .scrollbar-thin::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 9999px; }
+  </style>
+</head>
+<body class="bg-slate-50 text-slate-900 font-sans antialiased min-h-screen selection:bg-emerald-100 selection:text-emerald-900">
+
+  <!-- Toast Container -->
+  <div id="toast-container" class="fixed top-4 right-4 z-50 flex flex-col gap-2 max-w-sm w-full pointer-events-none px-4 sm:px-0"></div>
+
+  <!-- Mobile Sidebar Backdrop -->
+  <div id="sidebar-backdrop" class="fixed inset-0 bg-slate-900/50 backdrop-blur-xs z-30 hidden lg:hidden"></div>
+
+  <div class="flex min-h-screen w-full">
+    <!-- ==================== SIDEBAR NAVIGATION ==================== -->
+    <aside id="app-sidebar" class="fixed lg:sticky top-0 left-0 z-40 h-screen w-72 bg-forest-950 text-slate-100 flex flex-col justify-between shrink-0 transform -translate-x-full lg:translate-x-0 transition-transform duration-200 border-r border-forest-800/70">
+      <div class="flex flex-col flex-1 min-h-0">
+        <!-- Brand Header -->
+        <div class="px-5 py-5 border-b border-forest-800/80 flex items-center justify-between gap-3">
+          <a href="#/dashboard" class="flex items-center gap-3 group min-w-0">
+            <div class="w-10 h-10 rounded-xl bg-emerald-500/20 border border-emerald-400/30 flex items-center justify-center shrink-0">
+              <svg class="w-6 h-6 text-emerald-300" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M12 2L4 5v6.09c0 5.05 3.41 9.76 8 10.91 4.59-1.15 8-5.86 8-10.91V5l-8-3z"/>
+                <path d="M12 7v10"/>
+                <path d="M9 10c1.5 0 3 1 3 2.5"/>
+                <path d="M15 10c-1.5 0-3 1-3 2.5"/>
+                <path d="M9.5 14c1.2 0 2.5.8 2.5 2"/>
+                <path d="M14.5 14c-1.2 0-2.5.8-2.5 2"/>
+              </svg>
+            </div>
+            <div class="min-w-0">
+              <div class="text-base font-extrabold tracking-tight text-white truncate">Smart Grain Guard</div>
+              <div class="text-[11px] text-emerald-300/80 font-medium truncate">AI + IoT Godown Platform</div>
+            </div>
+          </a>
+          <button id="btn-close-sidebar" type="button" class="lg:hidden p-1.5 rounded-lg text-emerald-200 hover:bg-forest-800 cursor-pointer" aria-label="Close menu">
+            <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+          </button>
+        </div>
+
+        <!-- Navigation Links -->
+        <nav id="sidebar-nav" class="flex-1 overflow-y-auto py-4 px-3 space-y-1 scrollbar-thin" aria-label="Primary Navigation">
+          <div class="px-3 pb-1.5 text-[10px] font-bold uppercase tracking-wider text-emerald-400/70">Operations</div>
+          <a href="#/dashboard" data-route="/dashboard" class="nav-link flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium text-emerald-100/80 hover:bg-forest-900 hover:text-white transition-colors">
+            <svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="9" rx="1"/><rect x="14" y="3" width="7" height="5" rx="1"/><rect x="14" y="12" width="7" height="9" rx="1"/><rect x="3" y="16" width="7" height="5" rx="1"/></svg>
+            <span>Overview</span>
+          </a>
+          <a href="#/zones" data-route="/zones" class="nav-link flex items-center justify-between gap-2 px-3 py-2.5 rounded-lg text-sm font-medium text-emerald-100/80 hover:bg-forest-900 hover:text-white transition-colors">
+            <span class="flex items-center gap-3">
+              <svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/></svg>
+              <span>Zones</span>
+            </span>
+            <span id="nav-zone-count" class="text-[11px] font-mono px-2 py-0.5 rounded-full bg-forest-800 text-emerald-200">5</span>
+          </a>
+          <a href="#/vision" data-route="/vision" class="nav-link flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium text-emerald-100/80 hover:bg-forest-900 hover:text-white transition-colors">
+            <svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/></svg>
+            <span>AI Grain Vision</span>
+          </a>
+          <a href="#/iot" data-route="/iot" class="nav-link flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium text-emerald-100/80 hover:bg-forest-900 hover:text-white transition-colors">
+            <svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="4" y="4" width="16" height="16" rx="2"/><rect x="9" y="9" width="6" height="6"/><line x1="9" y1="1" x2="9" y2="4"/><line x1="15" y1="1" x2="15" y2="4"/><line x1="9" y1="20" x2="9" y2="23"/><line x1="15" y1="20" x2="15" y2="23"/><line x1="20" y1="9" x2="23" y2="9"/><line x1="20" y1="14" x2="23" y2="14"/><line x1="1" y1="9" x2="4" y2="9"/><line x1="1" y1="14" x2="4" y2="14"/></svg>
+            <span>IoT Monitoring</span>
+          </a>
+
+          <div class="px-3 pt-4 pb-1.5 text-[10px] font-bold uppercase tracking-wider text-emerald-400/70">Decision Support</div>
+          <a href="#/alerts" data-route="/alerts" class="nav-link flex items-center justify-between gap-2 px-3 py-2.5 rounded-lg text-sm font-medium text-emerald-100/80 hover:bg-forest-900 hover:text-white transition-colors">
+            <span class="flex items-center gap-3">
+              <svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></svg>
+              <span>Alerts</span>
+            </span>
+            <span id="nav-alert-count" class="text-[11px] font-mono px-2 py-0.5 rounded-full bg-red-500/20 text-red-200 border border-red-400/30">0</span>
+          </a>
+          <a href="#/dispatch" data-route="/dispatch" class="nav-link flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium text-emerald-100/80 hover:bg-forest-900 hover:text-white transition-colors">
+            <svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="8" y1="6" x2="21" y2="6"/><line x1="8" y1="12" x2="21" y2="12"/><line x1="8" y1="18" x2="21" y2="18"/><line x1="3" y1="6" x2="3.01" y2="6"/><line x1="3" y1="12" x2="3.01" y2="12"/><line x1="3" y1="18" x2="3.01" y2="18"/></svg>
+            <span>Dispatch Priority</span>
+          </a>
+          <a href="#/analytics" data-route="/analytics" class="nav-link flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium text-emerald-100/80 hover:bg-forest-900 hover:text-white transition-colors">
+            <svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="20" x2="18" y2="10"/><line x1="12" y1="20" x2="12" y2="4"/><line x1="6" y1="20" x2="6" y2="14"/></svg>
+            <span>Analytics</span>
+          </a>
+          <a href="#/settings" data-route="/settings" class="nav-link flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium text-emerald-100/80 hover:bg-forest-900 hover:text-white transition-colors">
+            <svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+            <span>Settings</span>
+          </a>
+        </nav>
+      </div>
+
+      <!-- Sidebar Footer: Hardware & Breadboard LED Summary -->
+      <div class="p-4 border-t border-forest-800/80 bg-forest-900/50 space-y-3">
+        <div class="flex items-center justify-between text-xs">
+          <span class="text-emerald-200/80 font-medium">Hardware Node</span>
+          <span id="sidebar-hw-zone" class="font-mono font-bold text-emerald-300">Z-01</span>
+        </div>
+        <div class="grid grid-cols-2 gap-2">
+          <div class="flex items-center gap-2 px-2.5 py-1.5 rounded-lg bg-forest-950/80 border border-forest-800">
+            <span id="sb-green-led" class="w-2.5 h-2.5 rounded-full bg-emerald-400 animate-led-green"></span>
+            <span class="text-[11px] font-mono text-emerald-100">Pin5: <b id="sb-green-state">ON</b></span>
+          </div>
+          <div class="flex items-center gap-2 px-2.5 py-1.5 rounded-lg bg-forest-950/80 border border-forest-800">
+            <span id="sb-red-led" class="w-2.5 h-2.5 rounded-full bg-red-950 border border-red-800"></span>
+            <span class="text-[11px] font-mono text-emerald-100">Pin4: <b id="sb-red-state">OFF</b></span>
+          </div>
+        </div>
+        <div class="text-[11px] text-emerald-300/60 text-center">Team Triovate • Arduino Uno R3</div>
+      </div>
+    </aside>
+
+    <!-- ==================== MAIN WORKSPACE COLUMN ==================== -->
+    <div class="flex-1 flex flex-col min-w-0">
+      <!-- Top Header Bar -->
+      <header class="sticky top-0 z-20 bg-white/95 backdrop-blur-md border-b border-slate-200 px-4 sm:px-6 lg:px-8 py-3.5">
+        <div class="flex flex-wrap items-center justify-between gap-3">
+          <!-- Left: Hamburger + Breadcrumbs & Page Title -->
+          <div class="flex items-center gap-3 min-w-0">
+            <button id="btn-open-sidebar" type="button" class="lg:hidden p-2 rounded-lg border border-slate-200 text-slate-700 hover:bg-slate-100 cursor-pointer" aria-label="Open navigation">
+              <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="3" y1="12" x2="21" y2="12"/><line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="18" x2="21" y2="18"/></svg>
+            </button>
+            <div class="min-w-0">
+              <nav class="flex items-center gap-1.5 text-xs text-slate-500" aria-label="Breadcrumb">
+                <a href="#/dashboard" class="hover:text-forest-700 font-medium">Smart Grain Guard</a>
+                <span>/</span>
+                <span id="breadcrumb-current" class="font-semibold text-forest-800 truncate">Godown Overview</span>
+              </nav>
+              <h1 id="page-title" class="text-lg sm:text-xl font-extrabold text-slate-900 tracking-tight truncate">Godown Overview</h1>
+            </div>
+          </div>
+
+          <!-- Right: Global Data Source Pill + Mode Switcher -->
+          <div class="flex flex-wrap items-center gap-2.5">
+            <div id="connection-pill" class="inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-amber-50 border border-amber-200 text-amber-800 text-xs font-semibold">
+              <span id="connection-dot" class="w-2 h-2 rounded-full bg-amber-500 animate-pulse"></span>
+              <span id="connection-text">Demo / Simulation Data</span>
+            </div>
+
+            <div class="inline-flex items-center bg-slate-100 p-1 rounded-xl border border-slate-200">
+              <button id="btn-demo-mode" type="button" class="px-3 py-1.5 rounded-lg text-xs font-semibold transition-all bg-forest-700 text-white shadow-xs cursor-pointer">
+                Demo Mode
+              </button>
+              <button id="btn-serial-connect" type="button" class="px-3 py-1.5 rounded-lg text-xs font-semibold transition-all text-slate-700 hover:text-slate-900 hover:bg-white flex items-center gap-1.5 cursor-pointer">
+                <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2v14"/><path d="m8 6 4-4 4 4"/><circle cx="12" cy="19" r="3"/></svg>
+                <span id="serial-btn-label">Connect Arduino</span>
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Inline Web Serial Info Banner -->
+        <div id="serial-info-banner" class="hidden mt-3 px-3.5 py-2.5 rounded-xl bg-amber-50 border border-amber-200 text-xs text-amber-900 flex items-start justify-between gap-3">
+          <div class="flex items-start gap-2">
+            <svg class="w-4 h-4 text-amber-600 shrink-0 mt-0.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>
+            <span id="serial-info-text"></span>
+          </div>
+          <button id="btn-close-serial-info" type="button" class="text-amber-700 hover:text-amber-950 font-bold px-1 cursor-pointer">&times;</button>
+        </div>
+      </header>
+
+      <!-- Main Route Content Container -->
+      <main id="app-main" class="flex-1 p-4 sm:p-6 lg:p-8 max-w-7xl w-full mx-auto space-y-6">
+
+        <!-- ==================== ROUTE: /dashboard ==================== -->
+        <section data-page="/dashboard" class="route-page space-y-6">
+          <!-- Overall Godown Status Banner -->
+          <div id="dash-status-banner" class="rounded-2xl p-5 border bg-emerald-50 border-emerald-200 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4 transition-colors">
+            <div class="flex items-start sm:items-center gap-4">
+              <div id="dash-status-icon" class="w-12 h-12 rounded-xl bg-emerald-600 text-white flex items-center justify-center shrink-0">
+                <svg class="w-6 h-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><path d="m9 12 2 2 4-4"/></svg>
+              </div>
+              <div>
+                <div id="dash-status-kicker" class="text-xs font-bold uppercase tracking-wider text-emerald-700">Godown Status • Acceptable Conditions</div>
+                <h2 id="dash-status-title" class="text-lg sm:text-xl font-extrabold text-slate-900 mt-0.5">All 5 Storage Zones Within Safe Thresholds</h2>
+                <div id="dash-status-tags" class="flex flex-wrap gap-2 mt-2"></div>
+              </div>
+            </div>
+            <div class="flex items-center gap-3 shrink-0">
+              <a href="#/dispatch" class="px-4 py-2 rounded-xl bg-forest-700 hover:bg-forest-800 text-white text-xs sm:text-sm font-semibold shadow-xs transition-colors">
+                View Dispatch Queue
+              </a>
+              <a href="#/vision" class="px-4 py-2 rounded-xl bg-white hover:bg-slate-50 text-slate-800 border border-slate-200 text-xs sm:text-sm font-semibold transition-colors">
+                Screen Sample
+              </a>
+            </div>
+          </div>
+
+          <!-- KPI Row -->
+          <div class="grid grid-cols-2 md:grid-cols-3 xl:grid-cols-6 gap-3.5">
+            <div class="bg-white border border-slate-200 rounded-2xl p-4 shadow-xs">
+              <div class="text-[11px] font-semibold text-slate-500">Zones &amp; Batches</div>
+              <div id="kpi-zone-batch" class="text-xl sm:text-2xl font-extrabold font-mono text-slate-900 mt-1">5 / 5</div>
+              <div id="kpi-zone-count" class="text-[11px] text-forest-700 font-medium mt-0.5">Configured bays</div>
+            </div>
+            <div class="bg-white border border-slate-200 rounded-2xl p-4 shadow-xs">
+              <div class="text-[11px] font-semibold text-slate-500">Total Sacks</div>
+              <div id="kpi-total-sacks" class="text-xl sm:text-2xl font-extrabold font-mono text-slate-900 mt-1">0</div>
+              <div class="text-[11px] text-slate-500 mt-0.5">Recorded inventory</div>
+            </div>
+            <div class="bg-white border border-slate-200 rounded-2xl p-4 shadow-xs">
+              <div class="text-[11px] font-semibold text-slate-500">Critical Risk</div>
+              <div id="kpi-critical-count" class="text-xl sm:text-2xl font-extrabold font-mono text-red-600 mt-1">0</div>
+              <div class="text-[11px] text-slate-500 mt-0.5">Immediate action</div>
+            </div>
+            <div class="bg-white border border-slate-200 rounded-2xl p-4 shadow-xs">
+              <div class="text-[11px] font-semibold text-slate-500">Warnings</div>
+              <div id="kpi-warning-count" class="text-xl sm:text-2xl font-extrabold font-mono text-amber-600 mt-1">0</div>
+              <div class="text-[11px] text-slate-500 mt-0.5">Review / unscreened</div>
+            </div>
+            <div class="bg-white border border-slate-200 rounded-2xl p-4 shadow-xs">
+              <div class="text-[11px] font-semibold text-slate-500">Acceptable</div>
+              <div id="kpi-safe-count" class="text-xl sm:text-2xl font-extrabold font-mono text-emerald-700 mt-1">0</div>
+              <div class="text-[11px] text-slate-500 mt-0.5">Within thresholds</div>
+            </div>
+            <div class="bg-white border border-slate-200 rounded-2xl p-4 shadow-xs">
+              <div class="text-[11px] font-semibold text-slate-500">Arduino Status</div>
+              <div id="kpi-hw-status" class="text-base font-extrabold text-amber-700 mt-1.5">Demo Mode</div>
+              <div id="kpi-hw-target" class="text-[11px] text-slate-500 mt-0.5">Bound to Z-01</div>
+            </div>
+          </div>
+
+          <!-- Zone Overview Matrix -->
+          <div class="bg-white border border-slate-200 rounded-2xl p-5 shadow-xs space-y-4">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <h3 class="text-base font-bold text-slate-900">Zone Overview</h3>
+                <p class="text-xs text-slate-500">Click any zone card to open its detailed workspace</p>
+              </div>
+              <a href="#/zones" class="text-xs font-semibold text-forest-700 hover:text-forest-900">Open Zones Workspace &rarr;</a>
+            </div>
+            <div id="dash-zones-grid" class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4"></div>
+          </div>
+
+          <!-- Concise Summary Row: High-Priority Batches, Recent Alerts, Latest Inspections & Node -->
+          <div class="grid grid-cols-1 lg:grid-cols-3 gap-5">
+            <div class="bg-white border border-slate-200 rounded-2xl p-5 shadow-xs space-y-3">
+              <div class="flex items-center justify-between">
+                <h3 class="text-sm font-bold text-slate-900">High-Priority Batches</h3>
+                <a href="#/dispatch" class="text-xs font-semibold text-forest-700 hover:text-forest-900">Dispatch &rarr;</a>
+              </div>
+              <div id="dash-dispatch-mini" class="space-y-2"></div>
+            </div>
+
+            <div class="bg-white border border-slate-200 rounded-2xl p-5 shadow-xs space-y-3">
+              <div class="flex items-center justify-between">
+                <h3 class="text-sm font-bold text-slate-900">Recent Alerts</h3>
+                <a href="#/alerts" class="text-xs font-semibold text-forest-700 hover:text-forest-900">Alert Center &rarr;</a>
+              </div>
+              <div id="dash-recent-alerts" class="space-y-2"></div>
+            </div>
+
+            <div class="bg-white border border-slate-200 rounded-2xl p-5 shadow-xs space-y-3">
+              <div class="flex items-center justify-between">
+                <h3 class="text-sm font-bold text-slate-900">Latest Readings &amp; Inspections</h3>
+                <a href="#/vision" class="text-xs font-semibold text-forest-700 hover:text-forest-900">Vision &rarr;</a>
+              </div>
+              <div id="dash-hw-snapshot" class="grid grid-cols-3 gap-2"></div>
+              <div id="dash-latest-inspections" class="space-y-1.5 pt-1"></div>
+              <div class="p-2.5 rounded-xl bg-slate-50 border border-slate-200 flex items-center justify-between text-[11px] font-mono">
+                <span class="font-sans font-semibold text-slate-700">Bulbs</span>
+                <div class="flex items-center gap-3">
+                  <span class="flex items-center gap-1"><span id="dash-green-dot" class="w-2.5 h-2.5 rounded-full bg-emerald-500"></span>Pin 5</span>
+                  <span class="flex items-center gap-1"><span id="dash-red-dot" class="w-2.5 h-2.5 rounded-full bg-slate-300"></span>Pin 4</span>
+                </div>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- ==================== ROUTE: /zones ==================== -->
+        <section data-page="/zones" class="route-page hidden space-y-6">
+          <!-- Visual Godown Warehouse Floorplan Representation -->
+          <div class="bg-white border border-slate-200 rounded-2xl p-5 shadow-xs space-y-4">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <h2 class="text-base font-bold text-slate-900">Godown Storage Layout &amp; Zone Status Map</h2>
+                <p class="text-xs text-slate-500">Click any storage bay to inspect details, environmental history, or launch webcam screening. Live Arduino hardware binds to one selected zone at a time.</p>
+              </div>
+              <div class="flex flex-wrap items-center gap-3 text-[11px] font-semibold">
+                <span class="inline-flex items-center gap-1.5 text-red-700"><span class="w-2.5 h-2.5 rounded-full bg-red-500"></span>Critical / Deterioration</span>
+                <span class="inline-flex items-center gap-1.5 text-amber-800"><span class="w-2.5 h-2.5 rounded-full bg-amber-500"></span>Warning / Uncertain</span>
+                <span class="inline-flex items-center gap-1.5 text-emerald-800"><span class="w-2.5 h-2.5 rounded-full bg-emerald-500"></span>Acceptable</span>
+              </div>
+            </div>
+            <div id="zones-floorplan-grid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3"></div>
+          </div>
+
+          <!-- Filter & Add Zone Bar -->
+          <div class="bg-white border border-slate-200 rounded-2xl p-4 sm:p-5 shadow-xs flex flex-wrap items-center justify-between gap-4">
+            <div class="flex flex-wrap items-center gap-3 flex-1 min-w-0">
+              <input id="zones-search" type="text" placeholder="Search zone ID, name, grain or batch..." class="w-full sm:w-64 px-3.5 py-2 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500" />
+              <select id="zones-risk-filter" class="px-3 py-2 rounded-xl border border-slate-200 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-emerald-500">
+                <option value="ALL">All Risk Levels</option>
+                <option value="CRITICAL">Critical Only</option>
+                <option value="WARNING">Warning / Uncertain</option>
+                <option value="SAFE">Acceptable Only</option>
+              </select>
+            </div>
+            <button id="btn-add-zone" type="button" class="px-4 py-2 rounded-xl bg-forest-700 hover:bg-forest-800 text-white text-sm font-semibold shadow-xs transition-colors cursor-pointer">
+              + Add Storage Zone
+            </button>
+          </div>
+
+          <!-- Detailed Zone Cards -->
+          <div id="zones-list-grid" class="grid grid-cols-1 md:grid-cols-2 gap-5"></div>
+        </section>
+
+        <!-- ==================== ROUTE: /vision ==================== -->
+        <section data-page="/vision" class="route-page hidden space-y-6">
+          <!-- Top Zone & Batch Selector Bar -->
+          <div class="bg-white border border-slate-200 rounded-2xl p-4 sm:p-5 shadow-xs flex flex-col lg:flex-row lg:items-end justify-between gap-4">
+            <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 flex-1">
+              <div>
+                <label for="vision-zone-select" class="block text-xs font-semibold text-slate-700 mb-1">Godown Zone</label>
+                <select id="vision-zone-select" class="w-full px-3 py-2 rounded-xl border border-slate-200 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-emerald-500"></select>
+              </div>
+              <div>
+                <label for="vision-grain-input" class="block text-xs font-semibold text-slate-700 mb-1">Grain Type</label>
+                <input id="vision-grain-input" type="text" class="w-full px-3 py-2 rounded-xl border border-slate-200 text-sm bg-slate-50" placeholder="e.g. Parboiled Rice" />
+              </div>
+              <div>
+                <label for="vision-batch-input" class="block text-xs font-semibold text-slate-700 mb-1">Batch ID</label>
+                <input id="vision-batch-input" type="text" class="w-full px-3 py-2 rounded-xl border border-slate-200 text-sm font-mono bg-slate-50" placeholder="e.g. B-2026-101" />
+              </div>
+            </div>
+            <div class="flex flex-wrap items-center gap-2 shrink-0">
+              <span class="px-2.5 py-1 rounded-lg text-[11px] font-semibold bg-emerald-50 text-forest-800 border border-emerald-200">
+                Prototype Screener (HSV + Region Clustering)
+              </span>
+            </div>
+          </div>
+
+          <!-- Main 2-Column Inspection Workspace -->
+          <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+            <!-- Left Panel: Live Webcam & Image Capture / Upload -->
+            <div class="lg:col-span-7 bg-white border border-slate-200 rounded-2xl p-5 shadow-xs space-y-4">
+              <div class="flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <h2 class="text-base font-bold text-slate-900">Grain Sample Camera &amp; Capture</h2>
+                  <p class="text-xs text-slate-500">Live browser webcam or image upload for surface discoloration screening</p>
+                </div>
+                <div class="flex flex-wrap items-center gap-2">
+                  <button id="btn-toggle-cam" type="button" class="px-3.5 py-2 rounded-xl text-xs font-semibold bg-forest-700 hover:bg-forest-800 text-white transition-all flex items-center gap-1.5 cursor-pointer">
+                    <span>Start Camera</span>
+                  </button>
+                  <button id="btn-switch-cam" type="button" class="hidden px-3 py-2 rounded-xl text-xs font-semibold bg-slate-100 hover:bg-slate-200 text-slate-700 border border-slate-200 cursor-pointer" title="Switch front/back camera">
+                    Switch Camera
+                  </button>
+                  <label class="px-3 py-2 rounded-xl text-xs font-semibold bg-white hover:bg-slate-50 text-slate-700 border border-slate-200 cursor-pointer">
+                    <span>Upload Image</span>
+                    <input id="input-upload-image" type="file" accept="image/*" class="hidden" />
+                  </label>
+                </div>
+              </div>
+
+              <!-- Camera Permission / Error Banner -->
+              <div id="vision-cam-error" class="hidden px-3.5 py-2.5 rounded-xl bg-red-50 border border-red-200 text-xs text-red-800 flex items-start justify-between gap-2">
+                <span id="vision-cam-error-text"></span>
+                <button id="btn-close-cam-error" type="button" class="font-bold text-red-700 cursor-pointer">&times;</button>
+              </div>
+
+              <!-- Viewport: Live Video OR Captured Image + Detection Overlay -->
+              <div class="relative w-full aspect-video bg-slate-900 rounded-xl border border-slate-200 overflow-hidden flex items-center justify-center">
+                <video id="webcam-video" autoplay playsinline muted class="w-full h-full object-cover hidden"></video>
+                <canvas id="webcam-overlay" class="absolute inset-0 w-full h-full pointer-events-none hidden"></canvas>
+                <canvas id="captured-canvas" class="w-full h-full object-contain hidden bg-slate-950"></canvas>
+                <canvas id="detection-overlay-canvas" class="absolute inset-0 w-full h-full object-contain pointer-events-none hidden"></canvas>
+
+                <div id="mask-preview-wrapper" class="hidden absolute bottom-3 right-3 bg-slate-950/90 border border-slate-700 rounded-xl p-1.5 shadow-lg">
+                  <div class="text-[10px] font-mono text-slate-200 mb-1 text-center">Discoloration Mask</div>
+                  <canvas id="mask-canvas" width="140" height="140" class="w-24 h-24 rounded-lg bg-black block"></canvas>
+                </div>
+
+                <!-- Loading State Overlay -->
+                <div id="vision-loading-overlay" class="hidden absolute inset-0 bg-slate-950/75 backdrop-blur-xs flex flex-col items-center justify-center gap-2 text-white z-10">
+                  <div class="w-8 h-8 border-3 border-emerald-400 border-t-transparent rounded-full animate-spin"></div>
+                  <span class="text-xs font-semibold">Analyzing grain surface regions...</span>
+                </div>
+
+                <!-- Idle / Unavailable Placeholder -->
+                <div id="webcam-placeholder" class="text-center px-6 py-8">
+                  <div class="w-12 h-12 mx-auto rounded-2xl bg-slate-800 border border-slate-700 flex items-center justify-center text-slate-400 mb-3">
+                    <svg class="w-6 h-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/></svg>
+                  </div>
+                  <p id="webcam-placeholder-title" class="text-sm font-semibold text-slate-200">Camera Inactive</p>
+                  <p id="webcam-placeholder-sub" class="text-xs text-slate-400 mt-1 max-w-xs mx-auto">Click <strong>Start Camera</strong> to stream live grain samples, or click <strong>Upload Image</strong> to inspect a photo.</p>
+                </div>
+
+                <div id="cam-status-badge" class="absolute top-3 left-3 px-3 py-1 rounded-xl text-[11px] font-bold bg-slate-900/90 border border-slate-700 text-slate-200">
+                  CAMERA IDLE
+                </div>
+              </div>
+              <canvas id="processing-canvas" class="hidden"></canvas>
+
+              <!-- Capture / Retake / Overlay Controls -->
+              <div class="flex flex-wrap items-center justify-between gap-3">
+                <div class="flex flex-wrap items-center gap-2">
+                  <button id="btn-capture-image" type="button" disabled class="px-4 py-2 rounded-xl text-xs font-semibold bg-emerald-600 hover:bg-emerald-700 disabled:opacity-40 disabled:cursor-not-allowed text-white cursor-pointer">
+                    Capture Image
+                  </button>
+                  <button id="btn-retake-image" type="button" class="hidden px-4 py-2 rounded-xl text-xs font-semibold bg-slate-100 hover:bg-slate-200 text-slate-800 border border-slate-200 cursor-pointer">
+                    Retake / Clear
+                  </button>
+                  <button id="btn-rescreen-captured" type="button" class="hidden px-3.5 py-2 rounded-xl text-xs font-semibold bg-forest-700 hover:bg-forest-800 text-white cursor-pointer">
+                    Re-Run Screening
+                  </button>
+                </div>
+                <label class="inline-flex items-center gap-2 cursor-pointer text-xs font-medium text-slate-700">
+                  <input id="toggle-mask" type="checkbox" checked class="w-4 h-4 accent-emerald-600 cursor-pointer" />
+                  <span>Show Detection Overlay</span>
+                </label>
+              </div>
+
+              <!-- Calibration Sliders -->
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 bg-slate-50 border border-slate-200 rounded-xl p-3.5">
+                <div>
+                  <div class="flex justify-between text-xs mb-1">
+                    <span class="text-slate-600 font-medium">Darkness Threshold (V)</span>
+                    <span id="label-dark-thresh" class="font-mono font-bold text-forest-700">85</span>
+                  </div>
+                  <input id="slider-dark-thresh" type="range" min="30" max="160" value="85" class="w-full accent-emerald-600 cursor-pointer" />
+                </div>
+                <div>
+                  <div class="flex justify-between text-xs mb-1">
+                    <span class="text-slate-600 font-medium">Flag Area Trigger (%)</span>
+                    <span id="label-mold-thresh" class="font-mono font-bold text-forest-700">15%</span>
+                  </div>
+                  <input id="slider-mold-thresh" type="range" min="5" max="50" value="15" class="w-full accent-emerald-600 cursor-pointer" />
+                </div>
+              </div>
+            </div>
+
+            <!-- Right Panel: Classification Result, Explainable Decision Rule & Hardware Indicator -->
+            <div class="lg:col-span-5 space-y-5">
+              <!-- Screening Result Card -->
+              <div id="vision-result-card" class="bg-white border border-slate-200 rounded-2xl p-5 shadow-xs space-y-4">
+                <div class="flex items-start justify-between gap-2">
+                  <div>
+                    <div class="text-[11px] font-bold uppercase tracking-wider text-slate-400">Visual Screening Result</div>
+                    <h3 id="vr-title" class="text-lg font-extrabold text-slate-900 mt-0.5">Awaiting Sample Capture</h3>
+                  </div>
+                  <span id="vr-badge" class="px-2.5 py-1 rounded-full text-xs font-bold bg-amber-100 text-amber-800 border border-amber-200">UNSCREENED</span>
+                </div>
+
+                <div class="grid grid-cols-3 gap-2.5 text-center bg-slate-50 border border-slate-200 rounded-xl p-3">
+                  <div>
+                    <div class="text-[10px] text-slate-500">Affected Area</div>
+                    <div id="val-mold-pct" class="text-base font-extrabold font-mono text-slate-900">0.0%</div>
+                  </div>
+                  <div>
+                    <div class="text-[10px] text-slate-500">Regions Found</div>
+                    <div id="vr-regions" class="text-base font-extrabold font-mono text-slate-900">0</div>
+                  </div>
+                  <div>
+                    <div class="text-[10px] text-slate-500">Heuristic Score</div>
+                    <div id="vr-confidence" class="text-base font-extrabold font-mono text-slate-900">--</div>
+                  </div>
+                </div>
+                <div class="w-full h-2 bg-slate-100 rounded-full overflow-hidden">
+                  <div id="bar-mold" class="h-full rounded-full bg-emerald-500 transition-all duration-200" style="width: 0%;"></div>
+                </div>
+
+                <div class="space-y-2 text-xs text-slate-600 bg-slate-50 border border-slate-200 rounded-xl p-3.5">
+                  <p id="vr-explanation" class="text-slate-700 leading-relaxed">Capture or upload a grain sample image to evaluate surface discoloration using connected-component HSV region analysis.</p>
+                  <div class="grid grid-cols-2 gap-1.5 pt-2 border-t border-slate-200 text-[11px]">
+                    <span>Zone: <b id="vr-zone" class="text-slate-900">--</b></span>
+                    <span>Batch: <b id="vr-batch" class="font-mono text-slate-900">--</b></span>
+                    <span>Timestamp: <b id="vr-time" class="font-mono text-slate-900">--</b></span>
+                    <span>Next Action: <b id="vr-action" class="text-forest-800">--</b></span>
+                  </div>
+                </div>
+
+                <button id="btn-save-vision-result" type="button" disabled class="w-full py-2.5 px-4 rounded-xl bg-forest-700 hover:bg-forest-800 disabled:opacity-40 disabled:cursor-not-allowed text-white text-xs font-semibold cursor-pointer">
+                  Save Screening Result to Zone &amp; History
+                </button>
+              </div>
+
+              <!-- Arduino Hardware Indicator & Decision Rule Panel -->
+              <div class="bg-white border border-slate-200 rounded-2xl p-5 shadow-xs space-y-3.5">
+                <div class="flex items-center justify-between gap-2">
+                  <div>
+                    <h3 class="text-sm font-bold text-slate-900">Physical Indicator Control</h3>
+                    <p id="vision-hw-conn-label" class="text-[11px] font-semibold text-amber-700">Arduino Disconnected (Simulated Preview Only)</p>
+                  </div>
+                  <button id="btn-vision-serial-toggle" type="button" class="px-3 py-1.5 rounded-lg text-xs font-semibold bg-forest-700 hover:bg-forest-800 text-white cursor-pointer">
+                    Connect Arduino
+                  </button>
+                </div>
+
+                <div class="grid grid-cols-2 gap-2.5">
+                  <div class="flex items-center gap-2.5 p-2.5 rounded-xl bg-slate-50 border border-slate-200">
+                    <span id="vision-green-led" class="w-3.5 h-3.5 rounded-full bg-slate-300"></span>
+                    <div class="text-xs"><div class="font-bold text-slate-800">Green Bulb (Pin 5)</div><div id="vision-green-txt" class="text-[10px] font-mono text-slate-500">OFF (Uncertain)</div></div>
+                  </div>
+                  <div class="flex items-center gap-2.5 p-2.5 rounded-xl bg-slate-50 border border-slate-200">
+                    <span id="vision-red-led" class="w-3.5 h-3.5 rounded-full bg-slate-300"></span>
+                    <div class="text-xs"><div class="font-bold text-slate-800">Red Bulb (Pin 4)</div><div id="vision-red-txt" class="text-[10px] font-mono text-slate-500">OFF</div></div>
+                  </div>
+                </div>
+
+                <div id="vision-decision-rule-box" class="text-[11px] p-2.5 rounded-xl bg-amber-50 border border-amber-200 text-amber-900">
+                  <strong>Decision Rule:</strong> Uncertain / sensor disconnected — Green bulb is held OFF to avoid false healthy indication.
+                </div>
+
+                <div class="flex flex-wrap items-center gap-1.5 pt-1">
+                  <button id="btn-test-red" type="button" class="px-2.5 py-1.5 rounded-lg text-[11px] font-semibold bg-red-50 hover:bg-red-100 text-red-700 border border-red-200 cursor-pointer">Test Red</button>
+                  <button id="btn-test-green" type="button" class="px-2.5 py-1.5 rounded-lg text-[11px] font-semibold bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-200 cursor-pointer">Test Green</button>
+                  <button id="btn-test-amber" type="button" class="px-2.5 py-1.5 rounded-lg text-[11px] font-semibold bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-200 cursor-pointer">Test Uncertain</button>
+                  <button id="btn-test-auto" type="button" class="px-2.5 py-1.5 rounded-lg text-[11px] font-semibold bg-slate-100 hover:bg-slate-200 text-slate-700 border border-slate-200 cursor-pointer">Auto Rule</button>
+                </div>
+                <div id="vision-serial-ack" class="text-[11px] font-mono text-slate-500 truncate">Last HW Ack: --</div>
+              </div>
+
+              <!-- Zone Screening Status Summary -->
+              <div class="bg-white border border-slate-200 rounded-2xl p-5 shadow-xs space-y-2.5">
+                <h3 class="text-xs font-bold uppercase tracking-wider text-slate-500">Latest Zone Screening Status</h3>
+                <div id="vision-zones-summary" class="space-y-2 max-h-44 overflow-y-auto scrollbar-thin"></div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Below: Inspection History -->
+          <div class="bg-white border border-slate-200 rounded-2xl p-5 shadow-xs space-y-4">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <h3 class="text-base font-bold text-slate-900">Zone Inspection History</h3>
+                <p class="text-xs text-slate-500">Saved visual screening records associated with storage zones and batches</p>
+              </div>
+              <button id="btn-clear-vision-history" type="button" class="px-3 py-1.5 rounded-lg text-xs font-semibold bg-slate-100 hover:bg-slate-200 text-slate-700 cursor-pointer">
+                Clear History
+              </button>
+            </div>
+            <div id="vision-history-list" class="overflow-x-auto"></div>
+          </div>
+        </section>
+
+        <!-- ==================== ROUTE: /iot ==================== -->
+        <section data-page="/iot" class="route-page hidden space-y-6">
+          <div class="bg-white border border-slate-200 rounded-2xl p-5 shadow-xs flex flex-wrap items-center justify-between gap-4">
+            <div>
+              <h2 class="text-base font-bold text-slate-900">Arduino Uno R3 Hardware Binding</h2>
+              <p class="text-xs text-slate-500">Assign which zone receives live 9600-baud Web Serial readings; other zones remain in Demo Mode</p>
+            </div>
+            <div class="flex flex-wrap items-center gap-3">
+              <label class="text-xs font-semibold text-slate-700" for="iot-zone-select">Active Hardware Zone:</label>
+              <select id="iot-zone-select" class="px-3 py-2 rounded-xl border border-slate-200 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-emerald-500"></select>
+            </div>
+          </div>
+
+          <!-- 3 Sensor Cards (Preserved from original dashboard) -->
+          <div class="grid grid-cols-1 md:grid-cols-3 gap-5">
+            <div id="card-temp" class="bg-white border border-slate-200 rounded-2xl p-5 shadow-xs space-y-4">
+              <div class="flex items-start justify-between">
+                <div>
+                  <h3 class="text-sm font-bold text-slate-900">Temperature</h3>
+                  <p class="text-[11px] font-mono text-slate-500">DHT11 Sensor • Pin 3</p>
+                </div>
+                <span id="badge-temp" class="px-2.5 py-1 rounded-lg text-[11px] font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200">Safe ≤ 35°C</span>
+              </div>
+              <div class="flex items-baseline gap-1.5">
+                <span id="val-temp" class="text-4xl font-extrabold font-mono text-slate-900">29.4</span>
+                <span class="text-base font-semibold text-slate-500">°C</span>
+              </div>
+              <div class="w-full h-2.5 bg-slate-100 rounded-full overflow-hidden">
+                <div id="bar-temp" class="h-full rounded-full bg-emerald-500 transition-all duration-300" style="width: 58%;"></div>
+              </div>
+            </div>
+
+            <div id="card-hum" class="bg-white border border-slate-200 rounded-2xl p-5 shadow-xs space-y-4">
+              <div class="flex items-start justify-between">
+                <div>
+                  <h3 class="text-sm font-bold text-slate-900">Relative Humidity</h3>
+                  <p class="text-[11px] font-mono text-slate-500">DHT11 Sensor • Pin 3</p>
+                </div>
+                <span id="badge-hum" class="px-2.5 py-1 rounded-lg text-[11px] font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200">Safe ≤ 70%</span>
+              </div>
+              <div class="flex items-baseline gap-1.5">
+                <span id="val-hum" class="text-4xl font-extrabold font-mono text-slate-900">56.0</span>
+                <span class="text-base font-semibold text-slate-500">%</span>
+              </div>
+              <div class="w-full h-2.5 bg-slate-100 rounded-full overflow-hidden">
+                <div id="bar-hum" class="h-full rounded-full bg-sky-500 transition-all duration-300" style="width: 56%;"></div>
+              </div>
+            </div>
+
+            <div id="card-moist" class="bg-white border border-slate-200 rounded-2xl p-5 shadow-xs space-y-4">
+              <div class="flex items-start justify-between">
+                <div>
+                  <h3 class="text-sm font-bold text-slate-900">Grain Moisture</h3>
+                  <p class="text-[11px] font-mono text-slate-500">Resistive Sensor • Pin A0</p>
+                </div>
+                <span id="badge-moist" class="px-2.5 py-1 rounded-lg text-[11px] font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200">DRY / SAFE</span>
+              </div>
+              <div class="flex items-baseline justify-between">
+                <div>
+                  <span id="val-moist" class="text-4xl font-extrabold font-mono text-slate-900">960</span>
+                  <span class="text-xs font-mono text-slate-500">/ 1023</span>
+                </div>
+                <span id="moist-interpret" class="text-xs font-semibold text-emerald-700">Dry Grain (≥700)</span>
+              </div>
+              <div class="w-full h-2.5 bg-slate-100 rounded-full overflow-hidden">
+                <div id="bar-moist" class="h-full rounded-full bg-emerald-500 transition-all duration-300" style="width: 93%;"></div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Demo Controls vs Live Serial Console -->
+          <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+            <div id="demo-controls-panel" class="lg:col-span-6 bg-white border border-slate-200 rounded-2xl p-5 shadow-xs space-y-4">
+              <div class="flex items-center justify-between">
+                <div>
+                  <h3 class="text-base font-bold text-slate-900">Demo Sensor Simulator</h3>
+                  <p class="text-xs text-slate-500">Controls active target zone when Arduino is disconnected</p>
+                </div>
+                <label class="inline-flex items-center gap-2 cursor-pointer text-xs font-medium text-slate-700">
+                  <input id="toggle-jitter" type="checkbox" checked class="w-4 h-4 accent-emerald-600 cursor-pointer" />
+                  <span>Live Jitter</span>
+                </label>
+              </div>
+              <div class="grid grid-cols-3 gap-2">
+                <button id="preset-safe" type="button" class="p-2.5 rounded-xl bg-emerald-50 hover:bg-emerald-100 border border-emerald-200 text-left cursor-pointer">
+                  <div class="text-xs font-bold text-emerald-800">Safe Dry</div>
+                  <div class="text-[11px] text-emerald-700">29°C • 56% • 960</div>
+                </button>
+                <button id="preset-damp" type="button" class="p-2.5 rounded-xl bg-red-50 hover:bg-red-100 border border-red-200 text-left cursor-pointer">
+                  <div class="text-xs font-bold text-red-800">Damp Grain</div>
+                  <div class="text-[11px] text-red-700">30°C • 64% • 480</div>
+                </button>
+                <button id="preset-heat" type="button" class="p-2.5 rounded-xl bg-amber-50 hover:bg-amber-100 border border-amber-200 text-left cursor-pointer">
+                  <div class="text-xs font-bold text-amber-800">Heatwave</div>
+                  <div class="text-[11px] text-amber-700">39.5°C • 82% • 890</div>
+                </button>
+              </div>
+              <div class="space-y-3 bg-slate-50 border border-slate-200 rounded-xl p-4">
+                <div>
+                  <div class="flex justify-between text-xs mb-1"><span class="font-semibold text-slate-700">Temperature</span><span id="slider-val-temp" class="font-mono font-bold text-forest-700">29.4 °C</span></div>
+                  <input id="slider-temp" type="range" min="15" max="50" step="0.5" value="29.4" class="w-full accent-emerald-600 cursor-pointer" />
+                </div>
+                <div>
+                  <div class="flex justify-between text-xs mb-1"><span class="font-semibold text-slate-700">Humidity</span><span id="slider-val-hum" class="font-mono font-bold text-sky-700">56 %</span></div>
+                  <input id="slider-hum" type="range" min="20" max="100" step="1" value="56" class="w-full accent-sky-600 cursor-pointer" />
+                </div>
+                <div>
+                  <div class="flex justify-between text-xs mb-1"><span class="font-semibold text-slate-700">Moisture Raw (200–1023)</span><span id="slider-val-moist" class="font-mono font-bold text-forest-700">960 (Dry)</span></div>
+                  <input id="slider-moist" type="range" min="200" max="1023" step="5" value="960" class="w-full accent-emerald-600 cursor-pointer" />
+                </div>
+              </div>
+            </div>
+
+            <div class="lg:col-span-6 bg-white border border-slate-200 rounded-2xl p-5 shadow-xs space-y-4">
+              <div class="flex items-center justify-between">
+                <div>
+                  <h3 class="text-base font-bold text-slate-900">USB Serial Stream &amp; LED Indicators</h3>
+                  <p class="text-xs text-slate-500">9600 baud • Sends <code class="bg-slate-100 px-1 rounded">1</code> (Mold/Alert) or <code class="bg-slate-100 px-1 rounded">0</code> (Safe)</p>
+                </div>
+                <button id="btn-serial-disconnect" type="button" class="hidden px-3 py-1.5 rounded-lg text-xs font-semibold bg-red-50 hover:bg-red-100 text-red-700 border border-red-200 cursor-pointer">
+                  Disconnect
+                </button>
+              </div>
+              <div class="grid grid-cols-2 gap-3">
+                <div class="flex items-center gap-2.5 px-3 py-2 rounded-xl bg-slate-50 border border-slate-200">
+                  <div id="hw-green-led" class="w-4 h-4 rounded-full bg-emerald-500 animate-led-green"></div>
+                  <div>
+                    <div class="text-xs font-bold text-slate-800">Green Bulb (Pin 5)</div>
+                    <div class="text-[11px] font-mono text-slate-500">State: <span id="hw-green-state" class="text-emerald-700 font-bold">ON</span></div>
+                  </div>
+                </div>
+                <div class="flex items-center gap-2.5 px-3 py-2 rounded-xl bg-slate-50 border border-slate-200">
+                  <div id="hw-red-led" class="w-4 h-4 rounded-full bg-slate-300"></div>
+                  <div>
+                    <div class="text-xs font-bold text-slate-800">Red Bulb (Pin 4)</div>
+                    <div class="text-[11px] font-mono text-slate-500">State: <span id="hw-red-state" class="text-slate-500 font-bold">OFF</span></div>
+                  </div>
+                </div>
+              </div>
+              <div id="serial-raw-log" class="h-44 overflow-y-auto bg-slate-950 text-emerald-300 font-mono text-[11px] p-3 rounded-xl space-y-1">
+                <div class="text-slate-400">Waiting for Arduino USB Serial connection...</div>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- ==================== ROUTE: /alerts ==================== -->
+        <section data-page="/alerts" class="route-page hidden space-y-6">
+          <div class="bg-white border border-slate-200 rounded-2xl p-4 sm:p-5 shadow-xs grid grid-cols-1 sm:grid-cols-3 gap-3">
+            <select id="alerts-zone-filter" class="px-3 py-2 rounded-xl border border-slate-200 text-xs bg-white focus:outline-none focus:ring-2 focus:ring-emerald-500">
+              <option value="ALL">All Zones &amp; System</option>
+            </select>
+            <select id="alerts-severity-filter" class="px-3 py-2 rounded-xl border border-slate-200 text-xs bg-white focus:outline-none focus:ring-2 focus:ring-emerald-500">
+              <option value="ALL">All Severities</option>
+              <option value="CRITICAL">Critical Alerts</option>
+              <option value="WARNING">Warnings &amp; Uncertainty</option>
+              <option value="HARDWARE">Hardware / Stale / Disconnected</option>
+            </select>
+            <input id="alerts-date-filter" type="date" class="px-3 py-2 rounded-xl border border-slate-200 text-xs bg-white focus:outline-none focus:ring-2 focus:ring-emerald-500" />
+          </div>
+
+          <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+            <div class="lg:col-span-7 bg-white border border-slate-200 rounded-2xl p-5 shadow-xs space-y-4">
+              <div class="flex items-center justify-between">
+                <div>
+                  <h2 class="text-base font-bold text-slate-900">Active Alerts &amp; Anomalies</h2>
+                  <p class="text-xs text-slate-500">Genuine threshold violations, visual flags, sensor disconnection, stale data, and hardware errors</p>
+                </div>
+                <span id="alerts-active-badge" class="px-2.5 py-1 rounded-full text-xs font-bold bg-emerald-50 text-emerald-700 border border-emerald-200">0 Active</span>
+              </div>
+              <div id="alerts-active-list" class="space-y-3"></div>
+            </div>
+
+            <div class="lg:col-span-5 bg-white border border-slate-200 rounded-2xl p-5 shadow-xs flex flex-col space-y-3">
+              <div class="flex items-center justify-between">
+                <div>
+                  <h3 class="text-base font-bold text-slate-900">Alert &amp; System History</h3>
+                  <p class="text-xs text-slate-500">Acknowledged alerts, transitions, and hardware logs</p>
+                </div>
+                <button id="btn-clear-log" type="button" class="px-3 py-1.5 rounded-lg text-xs font-semibold bg-slate-100 hover:bg-slate-200 text-slate-700 cursor-pointer">
+                  Clear History
+                </button>
+              </div>
+              <div id="event-log-list" class="flex-1 max-h-[28rem] overflow-y-auto space-y-2 pr-1 scrollbar-thin"></div>
+            </div>
+          </div>
+        </section>
+
+        <!-- ==================== ROUTE: /dispatch ==================== -->
+        <section data-page="/dispatch" class="route-page hidden space-y-6">
+          <div class="bg-white border border-slate-200 rounded-2xl p-5 shadow-xs space-y-4">
+            <div class="flex flex-wrap items-center justify-between gap-3">
+              <div>
+                <h2 class="text-base font-bold text-slate-900">Explainable Batch Dispatch Priority Ranking</h2>
+                <p class="text-xs text-slate-500">Prototype risk ranking combining threshold violations, resistive moisture calibration, visual screening, storage duration, and operator adjustments. Supports inspection &amp; handling decisions (not a biological guarantee).</p>
+              </div>
+              <button id="btn-export-dispatch-csv" type="button" class="px-3.5 py-2 rounded-xl bg-forest-700 hover:bg-forest-800 text-white text-xs font-semibold cursor-pointer">
+                Export Dispatch CSV
+              </button>
+            </div>
+
+            <!-- Filters & Sort Controls -->
+            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 bg-slate-50 border border-slate-200 rounded-xl p-3">
+              <input id="dispatch-search" type="text" placeholder="Search Batch ID..." class="px-3 py-2 rounded-xl border border-slate-200 text-xs bg-white focus:outline-none focus:ring-2 focus:ring-emerald-500" />
+              <select id="dispatch-zone-filter" class="px-3 py-2 rounded-xl border border-slate-200 text-xs bg-white focus:outline-none focus:ring-2 focus:ring-emerald-500">
+                <option value="ALL">All Zones</option>
+              </select>
+              <select id="dispatch-grain-filter" class="px-3 py-2 rounded-xl border border-slate-200 text-xs bg-white focus:outline-none focus:ring-2 focus:ring-emerald-500">
+                <option value="ALL">All Grain Types</option>
+              </select>
+              <select id="dispatch-sort-by" class="px-3 py-2 rounded-xl border border-slate-200 text-xs bg-white focus:outline-none focus:ring-2 focus:ring-emerald-500">
+                <option value="PRIORITY">Sort: Prototype Risk Score</option>
+                <option value="RISK">Sort: Risk Category</option>
+                <option value="DURATION">Sort: Storage Duration</option>
+                <option value="SACKS">Sort: Quantity (Sacks)</option>
+              </select>
+            </div>
+
+            <div class="overflow-x-auto">
+              <table class="w-full text-left border-collapse text-xs sm:text-sm">
+                <thead>
+                  <tr class="border-b border-slate-200 text-[11px] font-bold uppercase text-slate-500 bg-slate-50">
+                    <th class="py-3 px-3">Rank</th>
+                    <th class="py-3 px-3">Batch &amp; Zone</th>
+                    <th class="py-3 px-3">Grain / Sacks / Days</th>
+                    <th class="py-3 px-3">Sensors (T / H / Probe)</th>
+                    <th class="py-3 px-3">Visual Screening</th>
+                    <th class="py-3 px-3">Risk &amp; Explanation</th>
+                    <th class="py-3 px-3">Recommended &amp; Recorded Action</th>
+                    <th class="py-3 px-3">Controls</th>
+                  </tr>
+                </thead>
+                <tbody id="dispatch-table-body" class="divide-y divide-slate-100"></tbody>
+              </table>
+            </div>
+          </div>
+        </section>
+
+        <!-- ==================== ROUTE: /analytics ==================== -->
+        <section data-page="/analytics" class="route-page hidden space-y-6">
+          <!-- Filters & Data Source Disclosure -->
+          <div class="bg-white border border-slate-200 rounded-2xl p-4 sm:p-5 shadow-xs flex flex-wrap items-center justify-between gap-3">
+            <div class="flex flex-wrap items-center gap-3">
+              <select id="analytics-zone-filter" class="px-3 py-2 rounded-xl border border-slate-200 text-xs bg-white focus:outline-none focus:ring-2 focus:ring-emerald-500">
+                <option value="ALL">All Zones</option>
+              </select>
+              <select id="analytics-date-filter" class="px-3 py-2 rounded-xl border border-slate-200 text-xs bg-white focus:outline-none focus:ring-2 focus:ring-emerald-500">
+                <option value="20">Window: Last 20 Readings</option>
+                <option value="10">Window: Last 10 Readings</option>
+                <option value="ALL">Window: Full Session</option>
+              </select>
+              <span id="analytics-source-badge" class="px-2.5 py-1 rounded-full text-[11px] font-semibold bg-amber-50 text-amber-800 border border-amber-200">
+                Demonstration Data (Connect Arduino for Live Telemetry)
+              </span>
+            </div>
+            <button id="btn-export-analytics-csv" type="button" class="px-3.5 py-2 rounded-xl bg-forest-700 hover:bg-forest-800 text-white text-xs font-semibold cursor-pointer">
+              Export Analytics CSV
+            </button>
+          </div>
+
+          <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+            <div class="lg:col-span-7 bg-white border border-slate-200 rounded-2xl p-5 shadow-xs space-y-3">
+              <div class="flex items-center justify-between">
+                <div>
+                  <h2 class="text-base font-bold text-slate-900">Temperature, Humidity &amp; Probe Trends</h2>
+                  <p class="text-xs text-slate-500">Session telemetry • Temp (°C), Humidity (%), Resistive Probe (0–1023)</p>
+                </div>
+                <span id="last-updated" class="text-[11px] font-mono text-slate-500 bg-slate-100 px-2.5 py-1 rounded-lg">Updated: --:--:--</span>
+              </div>
+              <div class="relative w-full h-72">
+                <canvas id="trend-chart"></canvas>
+              </div>
+            </div>
+
+            <div class="lg:col-span-5 bg-white border border-slate-200 rounded-2xl p-5 shadow-xs space-y-3">
+              <div>
+                <h2 class="text-base font-bold text-slate-900">Zone-Wise Prototype Risk Comparison</h2>
+                <p class="text-xs text-slate-500">Prototype risk score (0–100) across configured storage zones</p>
+              </div>
+              <div class="relative w-full h-72">
+                <canvas id="zone-comparison-chart"></canvas>
+              </div>
+            </div>
+          </div>
+
+          <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+            <div class="lg:col-span-5 bg-white border border-slate-200 rounded-2xl p-5 shadow-xs space-y-3">
+              <div>
+                <h2 class="text-base font-bold text-slate-900">Zone Risk &amp; Alert Distribution</h2>
+                <p class="text-xs text-slate-500">Breakdown of Critical, Warning/Uncertain, and Acceptable zones</p>
+              </div>
+              <div class="relative w-full h-64">
+                <canvas id="risk-dist-chart"></canvas>
+              </div>
+            </div>
+
+            <div class="lg:col-span-7 bg-white border border-slate-200 rounded-2xl p-5 shadow-xs space-y-3">
+              <div>
+                <h2 class="text-base font-bold text-slate-900">Visual Inspection Results Over Time</h2>
+                <p class="text-xs text-slate-500">Recorded webcam grain screening classifications</p>
+              </div>
+              <div id="analytics-vision-timeline" class="space-y-2 max-h-64 overflow-y-auto scrollbar-thin"></div>
+            </div>
+          </div>
+
+          <!-- Historical Batch Information Table -->
+          <div class="bg-white border border-slate-200 rounded-2xl p-5 shadow-xs space-y-3">
+            <h2 class="text-base font-bold text-slate-900">Batch Storage &amp; Telemetry Summary</h2>
+            <div class="overflow-x-auto">
+              <table class="w-full text-left border-collapse text-xs">
+                <thead>
+                  <tr class="border-b border-slate-200 bg-slate-50 text-[11px] uppercase text-slate-500">
+                    <th class="py-2.5 px-3">Zone</th>
+                    <th class="py-2.5 px-3">Batch ID</th>
+                    <th class="py-2.5 px-3">Grain</th>
+                    <th class="py-2.5 px-3">Duration</th>
+                    <th class="py-2.5 px-3">Source</th>
+                    <th class="py-2.5 px-3">Risk</th>
+                    <th class="py-2.5 px-3">Last Update</th>
+                  </tr>
+                </thead>
+                <tbody id="analytics-batch-table" class="divide-y divide-slate-100"></tbody>
+              </table>
+            </div>
+          </div>
+        </section>
+
+        <!-- ==================== ROUTE: /settings ==================== -->
+        <section data-page="/settings" class="route-page hidden space-y-6">
+          <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+            <div class="bg-white border border-slate-200 rounded-2xl p-5 shadow-xs space-y-4">
+              <div>
+                <h2 class="text-base font-bold text-slate-900">Environmental &amp; Alert Thresholds</h2>
+                <p class="text-xs text-slate-500">Changes immediately recalculate risk across all storage zones</p>
+              </div>
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label class="block text-xs font-semibold text-slate-700 mb-1" for="set-max-temp">Max Safe Temperature (°C)</label>
+                  <input id="set-max-temp" type="number" step="0.5" value="35" class="w-full px-3 py-2 rounded-xl border border-slate-200 text-sm font-mono" />
+                </div>
+                <div>
+                  <label class="block text-xs font-semibold text-slate-700 mb-1" for="set-max-hum">Max Safe Humidity (%)</label>
+                  <input id="set-max-hum" type="number" step="1" value="70" class="w-full px-3 py-2 rounded-xl border border-slate-200 text-sm font-mono" />
+                </div>
+                <div>
+                  <label class="block text-xs font-semibold text-slate-700 mb-1" for="set-safe-moist">Min Safe Probe Raw (0–1023)</label>
+                  <input id="set-safe-moist" type="number" step="10" value="700" class="w-full px-3 py-2 rounded-xl border border-slate-200 text-sm font-mono" />
+                </div>
+                <div>
+                  <label class="block text-xs font-semibold text-slate-700 mb-1" for="set-stale-sec">Stale Sensor Timeout (sec)</label>
+                  <input id="set-stale-sec" type="number" min="5" max="120" value="15" class="w-full px-3 py-2 rounded-xl border border-slate-200 text-sm font-mono" />
+                </div>
+              </div>
+              <button id="btn-save-thresholds" type="button" class="px-4 py-2 rounded-xl bg-forest-700 hover:bg-forest-800 text-white text-sm font-semibold cursor-pointer">
+                Save Threshold &amp; Alert Settings
+              </button>
+            </div>
+
+            <div class="bg-white border border-slate-200 rounded-2xl p-5 shadow-xs space-y-4">
+              <div>
+                <h2 class="text-base font-bold text-slate-900">Camera &amp; Inspection Preferences</h2>
+                <p class="text-xs text-slate-500">Default screening parameters for the AI Grain Vision page</p>
+              </div>
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label class="block text-xs font-semibold text-slate-700 mb-1" for="set-dark-v">Darkness Threshold (V: 30–160)</label>
+                  <input id="set-dark-v" type="number" min="30" max="160" value="85" class="w-full px-3 py-2 rounded-xl border border-slate-200 text-sm font-mono" />
+                </div>
+                <div>
+                  <label class="block text-xs font-semibold text-slate-700 mb-1" for="set-mold-pct">Flag Area Trigger (%)</label>
+                  <input id="set-mold-pct" type="number" min="5" max="50" value="15" class="w-full px-3 py-2 rounded-xl border border-slate-200 text-sm font-mono" />
+                </div>
+              </div>
+              <div class="flex flex-wrap items-center gap-3 pt-1">
+                <button id="btn-save-vision-prefs" type="button" class="px-4 py-2 rounded-xl bg-forest-700 hover:bg-forest-800 text-white text-sm font-semibold cursor-pointer">
+                  Save Camera Preferences
+                </button>
+                <button id="btn-reset-defaults" type="button" class="px-4 py-2 rounded-xl bg-red-50 hover:bg-red-100 text-red-700 border border-red-200 text-sm font-semibold cursor-pointer">
+                  Reset to 5 Default Zones
+                </button>
+              </div>
+            </div>
+          </div>
+
+          <!-- Quick Zone & Batch Configuration Table -->
+          <div class="bg-white border border-slate-200 rounded-2xl p-5 shadow-xs space-y-4">
+            <div class="flex items-center justify-between">
+              <div>
+                <h2 class="text-base font-bold text-slate-900">Configured Godown Zones &amp; Batches</h2>
+                <p class="text-xs text-slate-500">Edit zone names, grain types, and batch metadata directly</p>
+              </div>
+              <button id="btn-settings-add-zone" type="button" class="px-3.5 py-2 rounded-xl bg-forest-700 hover:bg-forest-800 text-white text-xs font-semibold cursor-pointer">
+                + Add Zone
+              </button>
+            </div>
+            <div id="settings-zones-table" class="overflow-x-auto"></div>
+          </div>
+        </section>
+      </main>
+    </div>
+  </div>
+
+  <!-- ==================== ZONE DETAIL MODAL ==================== -->
+  <div id="zone-detail-modal" class="fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-xs hidden items-center justify-center p-4">
+    <div class="bg-white border border-slate-200 rounded-2xl max-w-2xl w-full p-6 shadow-2xl space-y-4 max-h-[90vh] overflow-y-auto scrollbar-thin">
+      <div class="flex items-start justify-between gap-3">
+        <div>
+          <div class="text-xs font-bold uppercase tracking-wider text-forest-700">Zone &amp; Batch Workspace</div>
+          <h3 id="zd-title" class="text-lg font-extrabold text-slate-900">Zone Details</h3>
+        </div>
+        <button id="btn-close-zone-detail" type="button" class="text-slate-400 hover:text-slate-700 text-xl font-bold cursor-pointer">&times;</button>
+      </div>
+      <div id="zd-body" class="space-y-4 text-xs"></div>
+      <div class="flex flex-wrap justify-end gap-2 pt-2 border-t border-slate-200">
+        <button id="zd-btn-edit" type="button" class="px-3.5 py-2 rounded-xl border border-slate-200 text-xs font-semibold text-slate-700 hover:bg-slate-50 cursor-pointer">Edit Zone / Batch</button>
+        <button id="zd-btn-alerts" type="button" class="px-3.5 py-2 rounded-xl border border-slate-200 text-xs font-semibold text-slate-700 hover:bg-slate-50 cursor-pointer">View Alerts</button>
+        <button id="zd-btn-dispatch" type="button" class="px-3.5 py-2 rounded-xl border border-slate-200 text-xs font-semibold text-slate-700 hover:bg-slate-50 cursor-pointer">View Dispatch</button>
+        <button id="zd-btn-vision" type="button" class="px-4 py-2 rounded-xl bg-forest-700 hover:bg-forest-800 text-white text-xs font-semibold cursor-pointer">Inspect via Webcam</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== DISPATCH BATCH EXPLANATION & ACTION MODAL ==================== -->
+  <div id="dispatch-detail-modal" class="fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-xs hidden items-center justify-center p-4">
+    <div class="bg-white border border-slate-200 rounded-2xl max-w-xl w-full p-6 shadow-2xl space-y-4 max-h-[90vh] overflow-y-auto scrollbar-thin">
+      <div class="flex items-start justify-between gap-3">
+        <div>
+          <div class="text-xs font-bold uppercase tracking-wider text-forest-700">Batch Risk Explanation &amp; Handling</div>
+          <h3 id="dd-title" class="text-lg font-extrabold text-slate-900">Batch Details</h3>
+        </div>
+        <button id="btn-close-dispatch-detail" type="button" class="text-slate-400 hover:text-slate-700 text-xl font-bold cursor-pointer">&times;</button>
+      </div>
+      <div id="dd-body" class="space-y-4 text-xs"></div>
+      <div class="bg-slate-50 border border-slate-200 rounded-xl p-4 space-y-3">
+        <div>
+          <div class="flex justify-between text-xs mb-1">
+            <label for="dd-priority-offset" class="font-semibold text-slate-700">Manual Priority Adjustment (Prototype Score Offset)</label>
+            <span id="dd-offset-val" class="font-mono font-bold text-forest-700">0</span>
+          </div>
+          <input id="dd-priority-offset" type="range" min="-25" max="25" step="5" value="0" class="w-full accent-emerald-600 cursor-pointer" />
+        </div>
+        <div>
+          <label for="dd-action-input" class="block text-xs font-semibold text-slate-700 mb-1">Record Action Taken</label>
+          <input id="dd-action-input" type="text" placeholder="e.g. Moved to aeration bay, sample sent for lab check" class="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs bg-white" />
+        </div>
+        <label class="inline-flex items-center gap-2 cursor-pointer text-xs font-semibold text-slate-700">
+          <input id="dd-inspected-check" type="checkbox" class="w-4 h-4 accent-emerald-600 cursor-pointer" />
+          <span>Mark Batch Physically Inspected</span>
+        </label>
+      </div>
+      <div class="flex justify-end gap-2">
+        <button id="btn-cancel-dispatch-detail" type="button" class="px-4 py-2 rounded-xl border border-slate-200 text-xs font-semibold text-slate-700 cursor-pointer">Close</button>
+        <button id="btn-save-dispatch-detail" type="button" class="px-4 py-2 rounded-xl bg-forest-700 hover:bg-forest-800 text-white text-xs font-semibold cursor-pointer">Save Handling Update</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== ADD / EDIT ZONE MODAL ==================== -->
+  <div id="zone-modal" class="fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-xs hidden items-center justify-center p-4">
+    <div class="bg-white border border-slate-200 rounded-2xl max-w-md w-full p-6 shadow-2xl space-y-4">
+      <div class="flex items-center justify-between">
+        <h3 id="zone-modal-title" class="text-lg font-extrabold text-slate-900">Add Storage Zone</h3>
+        <button id="btn-close-zone-modal" type="button" class="text-slate-400 hover:text-slate-700 text-xl font-bold cursor-pointer">&times;</button>
+      </div>
+      <form id="zone-form" class="space-y-3">
+        <input type="hidden" id="zf-edit-id" value="" />
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 mb-1" for="zf-id">Zone ID</label>
+            <input id="zf-id" type="text" required placeholder="Z-06" class="w-full px-3 py-2 rounded-xl border border-slate-200 text-sm font-mono" />
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 mb-1" for="zf-batch">Batch ID</label>
+            <input id="zf-batch" type="text" required placeholder="B-2026-06" class="w-full px-3 py-2 rounded-xl border border-slate-200 text-sm font-mono" />
+          </div>
+        </div>
+        <div>
+          <label class="block text-xs font-semibold text-slate-700 mb-1" for="zf-name">Zone Name</label>
+          <input id="zf-name" type="text" required placeholder="North Annex F" class="w-full px-3 py-2 rounded-xl border border-slate-200 text-sm" />
+        </div>
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 mb-1" for="zf-grain">Grain Type</label>
+            <input id="zf-grain" type="text" required placeholder="Raw Paddy" class="w-full px-3 py-2 rounded-xl border border-slate-200 text-sm" />
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 mb-1" for="zf-sacks">Quantity (Sacks)</label>
+            <input id="zf-sacks" type="number" min="1" required placeholder="450" class="w-full px-3 py-2 rounded-xl border border-slate-200 text-sm font-mono" />
+          </div>
+        </div>
+        <div class="flex justify-end gap-2 pt-2">
+          <button id="btn-cancel-zone-modal" type="button" class="px-4 py-2 rounded-xl border border-slate-200 text-sm font-semibold text-slate-700 hover:bg-slate-50 cursor-pointer">Cancel</button>
+          <button type="submit" class="px-4 py-2 rounded-xl bg-forest-700 hover:bg-forest-800 text-white text-sm font-semibold cursor-pointer">Save Zone</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- ==================== APPLICATION SCRIPT ==================== -->
+  <script>
+    (function () {
+      'use strict';
+
+      const STORAGE_KEY = 'smart_grain_guard_v2_state';
+
+      const DEFAULT_THRESHOLDS = {
+        MAX_TEMP: 35.0,
+        MAX_HUM: 70.0,
+        SAFE_MOISTURE: 700,
+        DARKNESS_V: 85,
+        MOLD_PCT: 15,
+      };
+
+      function createDefaultZones() {
+        const now = new Date().toLocaleTimeString([], { hour12: false });
+        return [
+          { id: 'Z-01', name: 'North Bay A', grainType: 'Parboiled Rice', batchId: 'B-2026-101', quantitySacks: 620, storageDays: 14, temperature: 29.4, humidity: 56.0, moisture: 960, lastUpdated: now, webcamStatus: 'FRESH', moldPercent: 2.1, dataSource: 'DEMO_SIMULATED', manualPriorityOffset: 0, actionTaken: '', inspectedMark: true, sensorHistory: [] },
+          { id: 'Z-02', name: 'South Bay B', grainType: 'Durum Wheat', batchId: 'B-2026-102', quantitySacks: 540, storageDays: 22, temperature: 31.2, humidity: 62.0, moisture: 880, lastUpdated: now, webcamStatus: 'UNSCREENED', moldPercent: 0.0, dataSource: 'DEMO_SIMULATED', manualPriorityOffset: 0, actionTaken: '', inspectedMark: false, sensorHistory: [] },
+          { id: 'Z-03', name: 'East Silo C', grainType: 'Yellow Maize', batchId: 'B-2026-103', quantitySacks: 480, storageDays: 38, temperature: 36.8, humidity: 74.0, moisture: 640, lastUpdated: now, webcamStatus: 'SUSPECTED_MOLD', moldPercent: 22.4, dataSource: 'DEMO_SIMULATED', manualPriorityOffset: 0, actionTaken: '', inspectedMark: false, sensorHistory: [] },
+          { id: 'Z-04', name: 'West Bay D', grainType: 'Tur Dal (Pulses)', batchId: 'B-2026-104', quantitySacks: 390, storageDays: 19, temperature: 30.5, humidity: 68.0, moisture: 730, lastUpdated: now, webcamStatus: 'FRESH', moldPercent: 4.5, dataSource: 'DEMO_SIMULATED', manualPriorityOffset: 0, actionTaken: '', inspectedMark: true, sensorHistory: [] },
+          { id: 'Z-05', name: 'Central Wing E', grainType: 'Raw Paddy', batchId: 'B-2026-105', quantitySacks: 710, storageDays: 31, temperature: 33.4, humidity: 64.5, moisture: 685, lastUpdated: now, webcamStatus: 'UNSCREENED', moldPercent: 0.0, dataSource: 'DEMO_SIMULATED', manualPriorityOffset: 0, actionTaken: '', inspectedMark: false, sensorHistory: [] },
+        ];
+      }
+
+      const ROUTES = {
+        '/dashboard': { title: 'Godown Overview', crumb: 'Godown Overview' },
+        '/zones': { title: 'Storage Zones & Management', crumb: 'Storage Zones' },
+        '/vision': { title: 'Webcam Grain Inspection', crumb: 'Webcam Inspection' },
+        '/iot': { title: 'Arduino & Sensor Monitoring', crumb: 'Arduino & Sensors' },
+        '/alerts': { title: 'Alerts & Anomaly Detection', crumb: 'Alerts & Anomalies' },
+        '/dispatch': { title: 'Batch Dispatch Ranking', crumb: 'Batch Dispatch Ranking' },
+        '/analytics': { title: 'Historical Data & Analytics', crumb: 'Analytics & Trends' },
+        '/settings': { title: 'System Settings', crumb: 'System Settings' },
+      };
+
+      const state = {
+        currentRoute: '/dashboard',
+        mode: 'demo', // 'demo' | 'serial'
+        activeHardwareZoneId: 'Z-01',
+        thresholds: { ...DEFAULT_THRESHOLDS },
+        zones: createDefaultZones(),
+        jitterEnabled: true,
+        simMoldActive: false,
+
+        // Webcam state
+        camActive: false,
+        moldPercent: 0.0,
+        showMask: true,
+        mediaStream: null,
+        rafId: null,
+
+        // Web Serial state
+        serialPort: null,
+        serialReader: null,
+        serialKeepReading: false,
+        lastSentCamChar: null,
+
+        // Vision & Hardware Integration State
+        lastSerialAt: 0,
+        lastSerialAck: '--',
+        manualIndicatorOverride: null, // null | 'RED' | 'GREEN' | 'UNCERTAIN'
+        currentCapture: null,
+        inspectionHistory: [],
+        videoDevices: [],
+        activeDeviceIndex: 0,
+        facingMode: 'environment',
+
+        // Event tracking
+        staleTimeoutSec: 15,
+        acknowledgedAlerts: {},
+        lastGlobalUnsafe: null,
+        eventLog: [],
+      };
+
+      // Load saved zones/thresholds safely
+      try {
+        const saved = localStorage.getItem(STORAGE_KEY);
+        if (saved) {
+          const parsed = JSON.parse(saved);
+          if (Array.isArray(parsed.zones) && parsed.zones.length > 0) state.zones = parsed.zones;
+          if (parsed.thresholds) state.thresholds = { ...DEFAULT_THRESHOLDS, ...parsed.thresholds };
+          if (parsed.activeHardwareZoneId) state.activeHardwareZoneId = parsed.activeHardwareZoneId;
+          if (Array.isArray(parsed.inspectionHistory)) state.inspectionHistory = parsed.inspectionHistory;
+        }
+      } catch (_) {}
+
+      function persistState() {
+        try {
+          localStorage.setItem(STORAGE_KEY, JSON.stringify({
+            zones: state.zones,
+            thresholds: state.thresholds,
+            activeHardwareZoneId: state.activeHardwareZoneId,
+            inspectionHistory: state.inspectionHistory.slice(0, 25),
+          }));
+        } catch (_) {}
+      }
+
+      // -------------------- EXPLAINABLE RISK & DISPATCH ENGINE --------------------
+      function evaluateZone(z) {
+        const t = state.thresholds;
+        const reasons = [];
+        const factors = [];
+        let score = 0;
+
+        if (z.temperature > t.MAX_TEMP) {
+          const pts = Math.min(28, Math.round(15 + (z.temperature - t.MAX_TEMP) * 3));
+          const msg = `High Temp (${z.temperature.toFixed(1)}°C > ${t.MAX_TEMP}°C)`;
+          reasons.push(msg);
+          factors.push({ label: 'Temp Exceedance', points: pts, detail: msg });
+          score += pts;
+        }
+        if (z.humidity > t.MAX_HUM) {
+          const pts = Math.min(28, Math.round(15 + (z.humidity - t.MAX_HUM) * 1.5));
+          const msg = `High Humidity (${z.humidity.toFixed(0)}% > ${t.MAX_HUM}%)`;
+          reasons.push(msg);
+          factors.push({ label: 'Humidity Exceedance', points: pts, detail: msg });
+          score += pts;
+        }
+        if (z.moisture < t.SAFE_MOISTURE) {
+          const pts = Math.min(32, Math.round(18 + ((t.SAFE_MOISTURE - z.moisture) / 25)));
+          const msg = `Resistive Probe Wet (${Math.round(z.moisture)} < ${t.SAFE_MOISTURE} raw)`;
+          reasons.push(msg);
+          factors.push({ label: 'Resistive Probe', points: pts, detail: msg });
+          score += pts;
+        }
+
+        const envViolations = reasons.length;
+        const environmentalRisk = envViolations >= 2 || z.moisture < t.SAFE_MOISTURE - 80 || z.temperature > t.MAX_TEMP + 3
+          ? 'CRITICAL'
+          : envViolations === 1
+            ? 'WARNING'
+            : 'SAFE';
+
+        if (z.webcamStatus === 'SUSPECTED_MOLD') {
+          const pts = Math.min(35, Math.round(24 + z.moldPercent * 0.4));
+          const msg = `Suspected Discoloration (${(z.moldPercent || 0).toFixed(1)}%)`;
+          reasons.push(msg);
+          factors.push({ label: 'Visual Screening', points: pts, detail: msg });
+          score += pts;
+        } else if (z.webcamStatus === 'UNSCREENED' || z.webcamStatus === 'UNCERTAIN') {
+          const pts = 10;
+          factors.push({ label: 'Visual Uncertainty', points: pts, detail: `Visual status: ${z.webcamStatus}` });
+          score += pts;
+        }
+
+        const days = Number(z.storageDays || 0);
+        if (days >= 30) {
+          const pts = Math.min(12, Math.round((days - 25) * 0.5));
+          factors.push({ label: 'Storage Duration', points: pts, detail: `${days} days stored` });
+          score += pts;
+        }
+
+        const isHwZone = z.id === state.activeHardwareZoneId;
+        const isLiveFresh = isHwZone && state.mode === 'serial' && (Date.now() - state.lastSerialAt < 15000);
+        if (!isLiveFresh) {
+          factors.push({ label: 'Telemetry Mode', points: 4, detail: isHwZone && state.mode === 'serial' ? 'Waiting/stale serial reading' : 'Demo/simulated node' });
+          score += 4;
+        }
+
+        const offset = Number(z.manualPriorityOffset || 0);
+        if (offset !== 0) {
+          factors.push({ label: 'Operator Adjustment', points: offset, detail: `Manual offset (${offset > 0 ? '+' : ''}${offset})` });
+          score += offset;
+        }
+
+        let overallRisk = 'SAFE';
+        if (environmentalRisk === 'CRITICAL' || z.webcamStatus === 'SUSPECTED_MOLD') {
+          overallRisk = 'CRITICAL';
+        } else if (environmentalRisk === 'WARNING' || z.webcamStatus === 'UNSCREENED' || z.webcamStatus === 'UNCERTAIN') {
+          overallRisk = 'WARNING';
+        }
+
+        const priorityScore = Math.max(0, Math.min(100, Math.round(score)));
+        let recommendedAction = 'Routine monitoring';
+        if (z.webcamStatus === 'SUSPECTED_MOLD') {
+          recommendedAction = 'Priority physical inspection & isolate/dispatch batch';
+        } else if (environmentalRisk === 'CRITICAL') {
+          recommendedAction = 'Threshold exceedance — inspect physically & aerate/prioritize handling';
+        } else if (environmentalRisk === 'WARNING') {
+          recommendedAction = 'Monitor closely & verify with webcam sample';
+        } else if (z.webcamStatus === 'UNSCREENED' || z.webcamStatus === 'UNCERTAIN') {
+          recommendedAction = 'Complete webcam grain screening';
+        }
+
+        return {
+          ...z,
+          storageDays: days,
+          reasons,
+          factors,
+          environmentalRisk,
+          overallRisk,
+          priorityScore,
+          recommendedAction,
+          isHwZone,
+          isLiveFresh,
+        };
+      }
+
+      function getEvaluatedZones() {
+        const evaluated = state.zones.map(evaluateZone);
+        const ranked = [...evaluated].sort((a, b) => b.priorityScore - a.priorityScore);
+        const rankMap = new Map(ranked.map((item, idx) => [item.id, idx + 1]));
+        return evaluated.map(z => ({ ...z, dispatchRank: rankMap.get(z.id) }));
+      }
+
+      // -------------------- TOAST & EVENT LOG --------------------
+      function showToast(msg, type = 'info') {
+        const container = document.getElementById('toast-container');
+        const styles = {
+          info: 'bg-slate-900 text-white border-slate-700',
+          success: 'bg-forest-800 text-white border-emerald-500',
+          warning: 'bg-amber-700 text-white border-amber-500',
+          error: 'bg-red-700 text-white border-red-500',
+        };
+        const el = document.createElement('div');
+        el.className = `pointer-events-auto px-4 py-3 rounded-xl border shadow-lg text-xs sm:text-sm font-medium transition-all duration-300 ${styles[type] || styles.info}`;
+        el.textContent = msg;
+        container.appendChild(el);
+        setTimeout(() => {
+          el.classList.add('opacity-0');
+          setTimeout(() => el.remove(), 300);
+        }, 3500);
+      }
+
+      function addEventLog(message, severity = 'info') {
+        const time = new Date().toLocaleTimeString([], { hour12: false });
+        state.eventLog.unshift({ message, severity, time });
+        if (state.eventLog.length > 60) state.eventLog.pop();
+        renderEventLog();
+      }
+
+      function renderEventLog() {
+        const list = document.getElementById('event-log-list');
+        if (!list) return;
+        list.innerHTML = state.eventLog.map(ev => {
+          const dot = ev.severity === 'warning' ? 'bg-red-500' : ev.severity === 'safe' ? 'bg-emerald-500' : 'bg-sky-500';
+          return `
+            <div class="flex items-start gap-2.5 px-3 py-2 rounded-xl border border-slate-200 bg-slate-50 text-xs">
+              <span class="w-2 h-2 rounded-full mt-1.5 shrink-0 ${dot}"></span>
+              <div class="flex-1 min-w-0">
+                <p class="text-slate-800 font-medium break-words">${ev.message}</p>
+                <span class="text-[10px] font-mono text-slate-400">${ev.time}</span>
+              </div>
+            </div>
+          `;
+        }).join('');
+      }
+
+      // -------------------- CHARTS --------------------
+      let trendChart = null;
+      let zoneCompChart = null;
+      const trendSeries = { labels: [], temp: [], hum: [], moisture: [] };
+
+      function initCharts() {
+        const tCtx = document.getElementById('trend-chart').getContext('2d');
+        trendChart = new Chart(tCtx, {
+          type: 'line',
+          data: {
+            labels: trendSeries.labels,
+            datasets: [
+              { label: 'Temp (°C)', data: trendSeries.temp, borderColor: '#d97706', backgroundColor: 'rgba(217,119,6,0.1)', borderWidth: 2, tension: 0.3, yAxisID: 'y' },
+              { label: 'Humidity (%)', data: trendSeries.hum, borderColor: '#0284c7', backgroundColor: 'rgba(2,132,199,0.1)', borderWidth: 2, tension: 0.3, yAxisID: 'y' },
+              { label: 'Moisture (Raw)', data: trendSeries.moisture, borderColor: '#059669', backgroundColor: 'rgba(5,150,105,0.1)', borderWidth: 2, borderDash: [4, 3], tension: 0.3, yAxisID: 'y1' },
+            ],
+          },
+          options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            animation: { duration: 200 },
+            scales: {
+              y: { type: 'linear', position: 'left', min: 0, max: 100 },
+              y1: { type: 'linear', position: 'right', min: 0, max: 1023, grid: { drawOnChartArea: false } },
+            },
+          },
+        });
+
+        const rCtx = document.getElementById('risk-dist-chart').getContext('2d');
+        window._riskDistChart = new Chart(rCtx, {
+          type: 'doughnut',
+          data: {
+            labels: ['Critical', 'Warning / Uncertain', 'Acceptable'],
+            datasets: [{ data: [0, 0, 0], backgroundColor: ['#dc2626', '#d97706', '#059669'] }],
+          },
+          options: { responsive: true, maintainAspectRatio: false },
+        });
+        const zCtx = document.getElementById('zone-comparison-chart').getContext('2d');
+        zoneCompChart = new Chart(zCtx, {
+          type: 'bar',
+          data: {
+            labels: [],
+            datasets: [{ label: 'Risk Priority Score (0–100)', data: [], backgroundColor: [] }],
+          },
+          options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            scales: { y: { min: 0, max: 100 } },
+            plugins: { legend: { display: false } },
+          },
+        });
+      }
+
+      function pushTrendPoint(temp, hum, moist) {
+        const label = new Date().toLocaleTimeString([], { hour12: false, minute: '2-digit', second: '2-digit' });
+        trendSeries.labels.push(label);
+        trendSeries.temp.push(Number(temp.toFixed(1)));
+        trendSeries.hum.push(Number(hum.toFixed(1)));
+        trendSeries.moisture.push(Math.round(moist));
+        if (trendSeries.labels.length > 20) {
+          trendSeries.labels.shift();
+          trendSeries.temp.shift();
+          trendSeries.hum.shift();
+          trendSeries.moisture.shift();
+        }
+        if (trendChart) trendChart.update();
+        document.getElementById('last-updated').textContent = `Updated: ${new Date().toLocaleTimeString([], { hour12: false })}`;
+      }
+
+      // -------------------- ROUTING --------------------
+      function navigateTo(hashOrPath) {
+        let route = (hashOrPath || '#/dashboard').replace(/^#/, '');
+        if (!ROUTES[route]) route = '/dashboard';
+        state.currentRoute = route;
+
+        document.querySelectorAll('.route-page').forEach(el => {
+          el.classList.toggle('hidden', el.getAttribute('data-page') !== route);
+        });
+
+        document.querySelectorAll('.nav-link').forEach(link => {
+          const active = link.getAttribute('data-route') === route;
+          link.classList.toggle('nav-item-active', active);
+        });
+
+        document.getElementById('page-title').textContent = ROUTES[route].title;
+        document.getElementById('breadcrumb-current').textContent = ROUTES[route].crumb;
+
+        // Close mobile sidebar
+        document.getElementById('app-sidebar').classList.add('-translate-x-full');
+        document.getElementById('sidebar-backdrop').classList.add('hidden');
+
+        if (route === '/analytics' && trendChart && zoneCompChart) {
+          trendChart.resize();
+          zoneCompChart.resize();
+        }
+      }
+
+      window.addEventListener('hashchange', () => navigateTo(window.location.hash));
+
+      // -------------------- RENDER ENGINE --------------------
+      function riskBadgeHtml(risk) {
+        if (risk === 'CRITICAL') return '<span class="px-2 py-0.5 rounded-full text-[11px] font-bold bg-red-100 text-red-700 border border-red-200">CRITICAL</span>';
+        if (risk === 'WARNING') return '<span class="px-2 py-0.5 rounded-full text-[11px] font-bold bg-amber-100 text-amber-800 border border-amber-200">WARNING</span>';
+        return '<span class="px-2 py-0.5 rounded-full text-[11px] font-bold bg-emerald-100 text-emerald-800 border border-emerald-200">SAFE</span>';
+      }
+
+      function renderAll() {
+        const zones = getEvaluatedZones();
+        const hwZone = zones.find(z => z.id === state.activeHardwareZoneId) || zones[0];
+
+        const totalSacks = zones.reduce((acc, z) => acc + Number(z.quantitySacks || 0), 0);
+        const criticalZones = zones.filter(z => z.overallRisk === 'CRITICAL');
+        const warningZones = zones.filter(z => z.overallRisk === 'WARNING');
+
+        // Sidebar & Header counts
+        document.getElementById('nav-zone-count').textContent = zones.length;
+        document.getElementById('nav-alert-count').textContent = criticalZones.length + warningZones.length;
+        document.getElementById('sidebar-hw-zone').textContent = hwZone ? hwZone.id : '--';
+
+        // Physical LED Logic (Hardware Node)
+        const hwUnsafe = hwZone && hwZone.overallRisk === 'CRITICAL';
+        const greenOn = !hwUnsafe;
+        const redOn = hwUnsafe;
+
+        document.getElementById('sb-green-led').className = greenOn ? 'w-2.5 h-2.5 rounded-full bg-emerald-400 animate-led-green' : 'w-2.5 h-2.5 rounded-full bg-emerald-950 border border-emerald-800';
+        document.getElementById('sb-green-state').textContent = greenOn ? 'ON' : 'OFF';
+        document.getElementById('sb-red-led').className = redOn ? 'w-2.5 h-2.5 rounded-full bg-red-500 animate-led-red' : 'w-2.5 h-2.5 rounded-full bg-red-950 border border-red-800';
+        document.getElementById('sb-red-state').textContent = redOn ? 'ON' : 'OFF';
+
+        document.getElementById('hw-green-led').className = greenOn ? 'w-4 h-4 rounded-full bg-emerald-500 animate-led-green' : 'w-4 h-4 rounded-full bg-slate-300';
+        document.getElementById('hw-green-state').textContent = greenOn ? 'ON' : 'OFF';
+        document.getElementById('hw-red-led').className = redOn ? 'w-4 h-4 rounded-full bg-red-500 animate-led-red' : 'w-4 h-4 rounded-full bg-slate-300';
+        document.getElementById('hw-red-state').textContent = redOn ? 'ON' : 'OFF';
+
+        document.getElementById('dash-green-dot').className = greenOn ? 'w-3 h-3 rounded-full bg-emerald-500 animate-led-green' : 'w-3 h-3 rounded-full bg-slate-300';
+        document.getElementById('dash-red-dot').className = redOn ? 'w-3 h-3 rounded-full bg-red-500 animate-led-red' : 'w-3 h-3 rounded-full bg-slate-300';
+
+        // Dashboard Banner & KPIs
+        document.getElementById('kpi-total-sacks').textContent = totalSacks.toLocaleString();
+        document.getElementById('kpi-zone-count').textContent = `Across ${zones.length} active zones`;
+        document.getElementById('kpi-critical-count').textContent = criticalZones.length;
+        document.getElementById('kpi-warning-count').textContent = warningZones.length;
+        document.getElementById('kpi-hw-status').textContent = state.mode === 'serial' ? 'Live Arduino USB' : 'Demo Mode';
+        document.getElementById('kpi-hw-status').className = `text-lg sm:text-xl font-extrabold mt-1.5 ${state.mode === 'serial' ? 'text-emerald-700' : 'text-amber-700'}`;
+        document.getElementById('kpi-hw-target').textContent = `Bound to ${hwZone ? hwZone.id : 'None'}`;
+
+        const banner = document.getElementById('dash-status-banner');
+        const bannerIcon = document.getElementById('dash-status-icon');
+        const bannerKicker = document.getElementById('dash-status-kicker');
+        const bannerTitle = document.getElementById('dash-status-title');
+        const bannerTags = document.getElementById('dash-status-tags');
+
+        if (criticalZones.length > 0) {
+          banner.className = 'rounded-2xl p-5 border bg-red-50 border-red-200 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4 transition-colors';
+          bannerIcon.className = 'w-12 h-12 rounded-xl bg-red-600 text-white flex items-center justify-center shrink-0';
+          bannerKicker.className = 'text-xs font-bold uppercase tracking-wider text-red-700';
+          bannerKicker.textContent = 'Critical Risk Detected • Priority Action Required';
+          bannerTitle.textContent = `${criticalZones.length} Zone(s) Require Immediate Inspection or Dispatch`;
+          bannerTags.innerHTML = criticalZones.map(z => `<span class="px-2.5 py-1 rounded-lg text-xs font-bold bg-red-100 text-red-800 border border-red-200">${z.id} (${z.name}): ${z.reasons[0] || 'Critical'}</span>`).join('');
+        } else if (warningZones.length > 0) {
+          banner.className = 'rounded-2xl p-5 border bg-amber-50 border-amber-200 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4 transition-colors';
+          bannerIcon.className = 'w-12 h-12 rounded-xl bg-amber-500 text-white flex items-center justify-center shrink-0';
+          bannerKicker.className = 'text-xs font-bold uppercase tracking-wider text-amber-800';
+          bannerKicker.textContent = 'Godown Advisory • Warnings or Unscreened Batches';
+          bannerTitle.textContent = `${warningZones.length} Zone(s) Flagged for Verification`;
+          bannerTags.innerHTML = warningZones.map(z => `<span class="px-2.5 py-1 rounded-lg text-xs font-semibold bg-amber-100 text-amber-900 border border-amber-200">${z.id}: ${z.webcamStatus === 'UNSCREENED' ? 'Webcam Screening Pending' : z.reasons[0]}</span>`).join('');
+        } else {
+          banner.className = 'rounded-2xl p-5 border bg-emerald-50 border-emerald-200 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4 transition-colors';
+          bannerIcon.className = 'w-12 h-12 rounded-xl bg-emerald-600 text-white flex items-center justify-center shrink-0';
+          bannerKicker.className = 'text-xs font-bold uppercase tracking-wider text-emerald-700';
+          bannerKicker.textContent = 'Godown Status • Acceptable Conditions';
+          bannerTitle.textContent = `All ${zones.length} Storage Zones Within Safe Thresholds`;
+          bannerTags.innerHTML = '<span class="px-2.5 py-1 rounded-lg text-xs font-semibold bg-emerald-100 text-emerald-800 border border-emerald-200">Environmental &amp; Visual Checks Clear</span>';
+        }
+
+        // Dashboard Zone Cards (clickable to open Zone Detail)
+        document.getElementById('dash-zones-grid').innerHTML = zones.map(z => {
+          const isHw = z.id === state.activeHardwareZoneId && state.mode === 'serial';
+          return `
+            <div data-open-zone="${z.id}" class="border border-slate-200 rounded-xl p-4 bg-slate-50/70 hover:border-emerald-400 hover:bg-emerald-50/20 transition-all space-y-3 cursor-pointer">
+              <div class="flex items-start justify-between gap-2">
+                <div>
+                  <div class="flex items-center gap-2">
+                    <span class="font-mono text-xs font-bold px-2 py-0.5 rounded bg-forest-900 text-white">${z.id}</span>
+                    <h4 class="font-bold text-sm text-slate-900">${z.name}</h4>
+                  </div>
+                  <p class="text-xs text-slate-500 mt-1">${z.grainType} • <span class="font-mono">${z.batchId}</span> • ${z.quantitySacks} sacks</p>
+                </div>
+                ${riskBadgeHtml(z.overallRisk)}
+              </div>
+              <div class="grid grid-cols-3 gap-2 text-center bg-white border border-slate-200 rounded-lg p-2">
+                <div><div class="text-[10px] text-slate-400">Temp</div><div class="text-xs font-bold font-mono ${z.temperature > state.thresholds.MAX_TEMP ? 'text-red-600' : 'text-slate-800'}">${z.temperature.toFixed(1)}°C</div></div>
+                <div><div class="text-[10px] text-slate-400">Hum</div><div class="text-xs font-bold font-mono ${z.humidity > state.thresholds.MAX_HUM ? 'text-red-600' : 'text-slate-800'}">${z.humidity.toFixed(0)}%</div></div>
+                <div><div class="text-[10px] text-slate-400">Probe</div><div class="text-xs font-bold font-mono ${z.moisture < state.thresholds.SAFE_MOISTURE ? 'text-red-600' : 'text-emerald-700'}">${Math.round(z.moisture)}</div></div>
+              </div>
+              <div class="flex items-center justify-between text-[11px] text-slate-500">
+                <span>Vision: <b class="${z.webcamStatus === 'SUSPECTED_MOLD' ? 'text-red-600' : z.webcamStatus === 'FRESH' ? 'text-emerald-700' : 'text-amber-700'}">${z.webcamStatus.replace('_', ' ')}</b></span>
+                <span class="font-mono">${isHw ? 'LIVE USB' : 'DEMO'} • Rank #${z.dispatchRank}</span>
+              </div>
+            </div>
+          `;
+        }).join('');
+
+        // Dashboard Mini Dispatch
+        const ranked = [...zones].sort((a, b) => a.dispatchRank - b.dispatchRank);
+        document.getElementById('dash-dispatch-mini').innerHTML = ranked.slice(0, 4).map(z => `
+          <div class="flex items-center justify-between gap-3 p-3 rounded-xl border border-slate-200 bg-slate-50">
+            <div class="min-w-0">
+              <div class="flex items-center gap-2">
+                <span class="font-mono text-xs font-bold text-forest-800">#${z.dispatchRank}</span>
+                <span class="text-sm font-bold text-slate-900 truncate">${z.id} • ${z.name}</span>
+                <span class="text-xs font-mono text-slate-500">(${z.batchId})</span>
+              </div>
+              <div class="text-xs text-slate-500 truncate mt-0.5">${z.recommendedAction}</div>
+            </div>
+            <div class="text-right shrink-0">
+              <div class="text-sm font-extrabold font-mono ${z.priorityScore >= 50 ? 'text-red-600' : z.priorityScore >= 20 ? 'text-amber-600' : 'text-emerald-700'}">${z.priorityScore}/100</div>
+            </div>
+          </div>
+        `).join('');
+
+        // Dashboard Hardware Snapshot
+        if (hwZone) {
+          document.getElementById('dash-hw-snapshot').innerHTML = `
+            <div class="p-3 rounded-xl bg-slate-50 border border-slate-200 text-center">
+              <div class="text-[11px] text-slate-500">Temp</div>
+              <div class="text-lg font-extrabold font-mono text-slate-900">${hwZone.temperature.toFixed(1)}°C</div>
+            </div>
+            <div class="p-3 rounded-xl bg-slate-50 border border-slate-200 text-center">
+              <div class="text-[11px] text-slate-500">Humidity</div>
+              <div class="text-lg font-extrabold font-mono text-slate-900">${hwZone.humidity.toFixed(0)}%</div>
+            </div>
+            <div class="p-3 rounded-xl bg-slate-50 border border-slate-200 text-center">
+              <div class="text-[11px] text-slate-500">Probe (A0)</div>
+              <div class="text-lg font-extrabold font-mono text-slate-900">${Math.round(hwZone.moisture)}</div>
+            </div>
+          `;
+
+          document.getElementById('val-temp').textContent = hwZone.temperature.toFixed(1);
+          document.getElementById('bar-temp').style.width = `${Math.min(100, (hwZone.temperature / 50) * 100)}%`;
+          document.getElementById('val-hum').textContent = hwZone.humidity.toFixed(1);
+          document.getElementById('bar-hum').style.width = `${Math.min(100, hwZone.humidity)}%`;
+          document.getElementById('val-moist').textContent = Math.round(hwZone.moisture);
+          document.getElementById('bar-moist').style.width = `${Math.min(100, (hwZone.moisture / 1023) * 100)}%`;
+          const wet = hwZone.moisture < state.thresholds.SAFE_MOISTURE;
+          document.getElementById('badge-moist').textContent = wet ? 'WET / UNSAFE' : 'DRY / SAFE';
+          document.getElementById('badge-moist').className = wet ? 'px-2.5 py-1 rounded-lg text-[11px] font-semibold bg-red-50 text-red-700 border border-red-200' : 'px-2.5 py-1 rounded-lg text-[11px] font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200';
+          document.getElementById('moist-interpret').textContent = wet ? `Probe Wet (<${state.thresholds.SAFE_MOISTURE})` : `Probe Dry (≥${state.thresholds.SAFE_MOISTURE})`;
+        }
+
+        // Godown Floorplan Grid on /zones
+        const fpGrid = document.getElementById('zones-floorplan-grid');
+        if (fpGrid) {
+          fpGrid.innerHTML = zones.map(z => {
+            const borderCls = z.overallRisk === 'CRITICAL' ? 'border-red-400 bg-red-50/60' : z.overallRisk === 'WARNING' ? 'border-amber-300 bg-amber-50/60' : 'border-emerald-300 bg-emerald-50/50';
+            const tag = z.webcamStatus === 'SUSPECTED_MOLD' ? 'Visual Deterioration' : z.environmentalRisk !== 'SAFE' ? 'Env. Anomaly' : z.webcamStatus === 'UNSCREENED' ? 'Needs Inspection' : 'Acceptable';
+            return `
+              <button type="button" data-open-zone="${z.id}" class="text-left p-3.5 rounded-xl border-2 ${borderCls} hover:shadow-md transition-all space-y-1.5 cursor-pointer">
+                <div class="flex items-center justify-between gap-1">
+                  <span class="font-mono text-xs font-extrabold text-slate-900">${z.id}</span>
+                  ${riskBadgeHtml(z.overallRisk)}
+                </div>
+                <div class="text-xs font-bold text-slate-800 truncate">${z.name}</div>
+                <div class="text-[11px] text-slate-600 truncate">${z.grainType}</div>
+                <div class="text-[10px] font-semibold text-slate-700 pt-1 border-t border-slate-200/70">${tag}</div>
+              </button>
+            `;
+          }).join('');
+        }
+
+        // Zones Page List
+        const q = (document.getElementById('zones-search').value || '').toLowerCase();
+        const rf = document.getElementById('zones-risk-filter').value;
+        const filteredZones = zones.filter(z => {
+          const matchesText = `${z.id} ${z.name} ${z.grainType} ${z.batchId}`.toLowerCase().includes(q);
+          const matchesRisk = rf === 'ALL' || z.overallRisk === rf;
+          return matchesText && matchesRisk;
+        });
+
+        document.getElementById('zones-list-grid').innerHTML = filteredZones.length === 0
+          ? '<div class="col-span-full bg-white border border-slate-200 rounded-2xl p-8 text-center text-sm text-slate-500">No storage zones match your filter.</div>'
+          : filteredZones.map(z => {
+            const hwBadge = z.isHwZone
+              ? (state.mode === 'serial' ? `HW: ${z.overallRisk === 'CRITICAL' ? 'RED ON' : z.isLiveFresh ? 'GREEN ON' : 'UNCERTAIN'}` : 'HW Bound (Demo)')
+              : 'Demo / Independent Node Ready';
+            return `
+            <div class="bg-white border border-slate-200 rounded-2xl p-5 shadow-xs space-y-4">
+              <div class="flex items-start justify-between gap-3">
+                <div>
+                  <div class="flex items-center gap-2">
+                    <span class="font-mono text-xs font-bold px-2 py-0.5 rounded bg-forest-800 text-white">${z.id}</span>
+                    <h3 class="text-base font-bold text-slate-900">${z.name}</h3>
+                  </div>
+                  <p class="text-xs text-slate-500 mt-1">${z.grainType} • Batch <span class="font-mono font-semibold">${z.batchId}</span> • ${z.quantitySacks} sacks (${z.storageDays}d)</p>
+                </div>
+                <div class="flex items-center gap-1.5">
+                  ${riskBadgeHtml(z.overallRisk)}
+                  <button type="button" data-open-zone="${z.id}" class="px-2.5 py-1 rounded-lg bg-forest-700 hover:bg-forest-800 text-white text-xs font-semibold cursor-pointer">Open</button>
+                  <button type="button" data-edit-zone="${z.id}" class="px-2.5 py-1 rounded-lg border border-slate-200 text-xs font-semibold text-slate-700 hover:bg-slate-50 cursor-pointer">Edit</button>
+                </div>
+              </div>
+              <div class="grid grid-cols-3 gap-3 text-center bg-slate-50 border border-slate-200 rounded-xl p-3">
+                <div><div class="text-[11px] text-slate-500">Temperature</div><div class="text-base font-extrabold font-mono">${z.temperature.toFixed(1)}°C</div></div>
+                <div><div class="text-[11px] text-slate-500">Humidity</div><div class="text-base font-extrabold font-mono">${z.humidity.toFixed(1)}%</div></div>
+                <div><div class="text-[11px] text-slate-500">Resistive Probe</div><div class="text-base font-extrabold font-mono">${Math.round(z.moisture)}</div></div>
+              </div>
+              <div class="flex flex-wrap items-center justify-between gap-2 text-[11px] text-slate-500">
+                <span>Env: <b>${z.environmentalRisk}</b> • Vision: <b>${z.webcamStatus}</b></span>
+                <span class="font-mono">${hwBadge} • ${z.lastUpdated}</span>
+              </div>
+            </div>`;
+          }).join('');
+
+        // Bind open-zone & edit-zone buttons across dashboard & zones
+        document.querySelectorAll('[data-open-zone]').forEach(el => {
+          el.addEventListener('click', () => openZoneDetailModal(el.getAttribute('data-open-zone')));
+        });
+        document.querySelectorAll('[data-edit-zone]').forEach(btn => {
+          btn.addEventListener('click', () => openZoneModal(btn.getAttribute('data-edit-zone')));
+        });
+
+        // Populate Zone Selectors (IoT, Vision, Dispatch)
+        ['iot-zone-select', 'vision-zone-select'].forEach(selId => {
+          const sel = document.getElementById(selId);
+          const prev = sel.value || state.activeHardwareZoneId;
+          sel.innerHTML = zones.map(z => `<option value="${z.id}">${z.id} — ${z.name} (${z.grainType})</option>`).join('');
+          if (zones.some(z => z.id === prev)) sel.value = prev;
+        });
+
+        const dzSel = document.getElementById('dispatch-zone-filter');
+        const dgSel = document.getElementById('dispatch-grain-filter');
+        if (dzSel && dgSel) {
+          const prevZ = dzSel.value || 'ALL';
+          const prevG = dgSel.value || 'ALL';
+          dzSel.innerHTML = '<option value="ALL">All Zones</option>' + zones.map(z => `<option value="${z.id}">${z.id} — ${z.name}</option>`).join('');
+          const grains = [...new Set(zones.map(z => z.grainType))];
+          dgSel.innerHTML = '<option value="ALL">All Grain Types</option>' + grains.map(g => `<option value="${g}">${g}</option>`).join('');
+          dzSel.value = [...dzSel.options].some(o => o.value === prevZ) ? prevZ : 'ALL';
+          dgSel.value = [...dgSel.options].some(o => o.value === prevG) ? prevG : 'ALL';
+        }
+
+        // Vision Zone Summary
+        document.getElementById('vision-zones-summary').innerHTML = zones.map(z => `
+          <div class="flex items-center justify-between px-3 py-2 rounded-xl border border-slate-200 bg-slate-50 text-xs">
+            <span class="font-semibold text-slate-800">${z.id} • ${z.name}</span>
+            <span class="font-mono font-bold ${z.webcamStatus === 'SUSPECTED_MOLD' ? 'text-red-600' : z.webcamStatus === 'FRESH' ? 'text-emerald-700' : 'text-amber-700'}">
+              ${z.webcamStatus} (${z.moldPercent.toFixed(1)}%)
+            </span>
+          </div>
+        `).join('');
+
+        // Dashboard extra summaries (Safe count, Zones/Batches, Recent Alerts, Latest Inspections)
+        const safeZones = zones.filter(z => z.overallRisk === 'SAFE');
+        const safeEl = document.getElementById('kpi-safe-count');
+        const zbEl = document.getElementById('kpi-zone-batch');
+        if (safeEl) safeEl.textContent = safeZones.length;
+        if (zbEl) zbEl.textContent = `${zones.length} / ${zones.length}`;
+
+        const dashAlerts = document.getElementById('dash-recent-alerts');
+        if (dashAlerts) {
+          const flagged = zones.filter(z => z.overallRisk !== 'SAFE');
+          dashAlerts.innerHTML = flagged.length === 0
+            ? '<div class="p-3 rounded-xl bg-emerald-50 border border-emerald-200 text-xs text-emerald-800">No active zone alerts.</div>'
+            : flagged.slice(0, 3).map(z => `<div class="p-2.5 rounded-xl border border-slate-200 bg-slate-50 text-xs flex items-center justify-between gap-2"><span class="truncate font-semibold text-slate-800">${z.id}: ${z.reasons[0] || 'Screening pending'}</span>${riskBadgeHtml(z.overallRisk)}</div>`).join('');
+        }
+
+        const dashInsp = document.getElementById('dash-latest-inspections');
+        if (dashInsp) {
+          dashInsp.innerHTML = state.inspectionHistory.length === 0
+            ? '<div class="text-[11px] text-slate-500">No saved webcam inspections yet.</div>'
+            : state.inspectionHistory.slice(0, 2).map(h => `<div class="text-[11px] flex justify-between bg-slate-50 px-2.5 py-1.5 rounded-lg border border-slate-200"><span><b>${h.zoneId}</b> (${h.batchId})</span><span class="font-bold">${h.classification}</span></div>`).join('');
+        }
+
+        // Build Genuine Alerts List (Environmental, Visual, Disconnected, Stale, Hardware Errors)
+        const activeAlerts = [];
+        const todayStr = new Date().toISOString().slice(0, 10);
+        if (state.mode !== 'serial') {
+          activeAlerts.push({ id: 'SYS-DISCONN', zoneId: 'SYSTEM', severity: 'HARDWARE', title: 'Arduino Hardware Disconnected', detail: 'Live USB Serial is not connected; dashboard is showing demonstration data.', action: 'Connect Arduino Uno via USB on IoT or Vision page', date: todayStr, time: new Date().toLocaleTimeString([], { hour12: false }) });
+        } else if (Date.now() - state.lastSerialAt > state.staleTimeoutSec * 1000) {
+          activeAlerts.push({ id: 'SYS-STALE', zoneId: state.activeHardwareZoneId, severity: 'HARDWARE', title: 'Stale Sensor Data', detail: `No valid serial telemetry received in the last ${state.staleTimeoutSec}s.`, action: 'Check USB cable and Arduino loop', date: todayStr, time: new Date().toLocaleTimeString([], { hour12: false }) });
+        }
+        zones.forEach(z => {
+          if (z.overallRisk === 'CRITICAL' || z.overallRisk === 'WARNING') {
+            activeAlerts.push({
+              id: `ZONE-${z.id}-${z.overallRisk}`,
+              zoneId: z.id,
+              severity: z.overallRisk,
+              title: `${z.id} (${z.name}) — ${z.overallRisk === 'CRITICAL' ? 'Critical Risk' : 'Warning / Uncertainty'}`,
+              detail: z.reasons.length ? z.reasons.join(' • ') : 'Webcam inspection pending or uncertain',
+              action: z.recommendedAction,
+              date: todayStr,
+              time: z.lastUpdated,
+            });
+          }
+        });
+
+        // Populate Alert Zone Filter
+        const azSel = document.getElementById('alerts-zone-filter');
+        if (azSel) {
+          const prevAZ = azSel.value || 'ALL';
+          azSel.innerHTML = '<option value="ALL">All Zones &amp; System</option><option value="SYSTEM">System / Hardware</option>' + zones.map(z => `<option value="${z.id}">${z.id} — ${z.name}</option>`).join('');
+          azSel.value = [...azSel.options].some(o => o.value === prevAZ) ? prevAZ : 'ALL';
+        }
+        const fAZ = azSel?.value || 'ALL';
+        const fASev = document.getElementById('alerts-severity-filter')?.value || 'ALL';
+        const fADate = document.getElementById('alerts-date-filter')?.value || '';
+        const filteredAlerts = activeAlerts.filter(a => (fAZ === 'ALL' || a.zoneId === fAZ) && (fASev === 'ALL' || a.severity === fASev) && (!fADate || a.date === fADate));
+
+        document.getElementById('alerts-active-badge').textContent = `${filteredAlerts.length} Active`;
+        document.getElementById('alerts-active-list').innerHTML = filteredAlerts.length === 0
+          ? '<div class="p-6 rounded-xl bg-emerald-50 border border-emerald-200 text-sm text-emerald-800 font-medium">No matching active alerts.</div>'
+          : filteredAlerts.map(a => {
+            const acked = !!state.acknowledgedAlerts[a.id];
+            const cls = a.severity === 'CRITICAL' ? 'bg-red-50 border-red-200' : 'bg-amber-50 border-amber-200';
+            return `
+              <div class="p-4 rounded-xl border ${cls} space-y-2 ${acked ? 'opacity-65' : ''}">
+                <div class="flex items-start justify-between gap-2">
+                  <div>
+                    <div class="font-bold text-sm text-slate-900">${a.title}</div>
+                    <div class="text-[11px] font-mono text-slate-500">${a.date} ${a.time}</div>
+                  </div>
+                  <button type="button" data-ack-alert="${a.id}" class="px-2.5 py-1 rounded-lg text-[11px] font-semibold ${acked ? 'bg-slate-200 text-slate-600' : 'bg-white border border-slate-300 hover:bg-slate-100 text-slate-800'} cursor-pointer">
+                    ${acked ? 'Acknowledged' : 'Acknowledge'}
+                  </button>
+                </div>
+                <p class="text-xs text-slate-700">${a.detail}</p>
+                <div class="text-[11px] font-semibold text-slate-600">Recommended: ${a.action}</div>
+              </div>
+            `;
+          }).join('');
+        document.querySelectorAll('[data-ack-alert]').forEach(btn => {
+          btn.addEventListener('click', () => {
+            const aid = btn.getAttribute('data-ack-alert');
+            state.acknowledgedAlerts[aid] = true;
+            addEventLog(`Alert acknowledged: ${aid}`, 'info');
+            renderAll();
+          });
+        });
+
+        // Analytics Filters, Charts & Batch Table
+        const anZSel = document.getElementById('analytics-zone-filter');
+        if (anZSel) {
+          const prevAn = anZSel.value || 'ALL';
+          anZSel.innerHTML = '<option value="ALL">All Zones</option>' + zones.map(z => `<option value="${z.id}">${z.id} — ${z.name}</option>`).join('');
+          anZSel.value = [...anZSel.options].some(o => o.value === prevAn) ? prevAn : 'ALL';
+        }
+        const anSrc = document.getElementById('analytics-source-badge');
+        if (anSrc) {
+          anSrc.textContent = state.mode === 'serial' ? 'Live Arduino Session Telemetry' : 'Demonstration Data (Connect Arduino for Live Telemetry)';
+          anSrc.className = `px-2.5 py-1 rounded-full text-[11px] font-semibold border ${state.mode === 'serial' ? 'bg-emerald-50 text-emerald-800 border-emerald-200' : 'bg-amber-50 text-amber-800 border-amber-200'}`;
+        }
+        if (window._riskDistChart) {
+          window._riskDistChart.data.datasets[0].data = [criticalZones.length, warningZones.length, safeZones.length];
+          window._riskDistChart.update();
+        }
+        const anVision = document.getElementById('analytics-vision-timeline');
+        if (anVision) {
+          const vZone = anZSel?.value || 'ALL';
+          const vItems = state.inspectionHistory.filter(h => vZone === 'ALL' || h.zoneId === vZone);
+          anVision.innerHTML = vItems.length === 0
+            ? '<div class="p-6 rounded-xl bg-slate-50 border border-slate-200 text-center text-xs text-slate-500">No actual visual inspection records saved yet. Run a webcam or image inspection on AI Grain Vision to populate this timeline.</div>'
+            : vItems.map(h => `<div class="flex items-center justify-between p-2.5 rounded-xl border border-slate-200 bg-slate-50 text-xs"><div><b>${h.zoneId}</b> (${h.batchId}) • <span class="font-mono text-slate-500">${h.timestamp}</span></div><span class="font-bold">${h.classification} (${h.affectedPct.toFixed(1)}%)</span></div>`).join('');
+        }
+        const anTable = document.getElementById('analytics-batch-table');
+        if (anTable) {
+          const fAnZ = anZSel?.value || 'ALL';
+          const anRows = zones.filter(z => fAnZ === 'ALL' || z.id === fAnZ);
+          anTable.innerHTML = anRows.map(z => `<tr><td class="py-2 px-3 font-bold">${z.id} • ${z.name}</td><td class="py-2 px-3 font-mono">${z.batchId}</td><td class="py-2 px-3">${z.grainType}</td><td class="py-2 px-3 font-mono">${z.storageDays}d</td><td class="py-2 px-3">${z.isLiveFresh ? 'Live Arduino' : 'Demo'}</td><td class="py-2 px-3">${riskBadgeHtml(z.overallRisk)}</td><td class="py-2 px-3 font-mono">${z.lastUpdated}</td></tr>`).join('');
+        }
+
+        // Settings Zones Table
+        const sTable = document.getElementById('settings-zones-table');
+        if (sTable) {
+          sTable.innerHTML = `<table class="w-full text-left border-collapse text-xs"><thead><tr class="border-b border-slate-200 bg-slate-50 text-[11px] uppercase text-slate-500"><th class="py-2 px-3">ID</th><th class="py-2 px-3">Name</th><th class="py-2 px-3">Grain</th><th class="py-2 px-3">Batch</th><th class="py-2 px-3">Sacks</th><th class="py-2 px-3">Action</th></tr></thead><tbody class="divide-y divide-slate-100">${zones.map(z => `<tr><td class="py-2 px-3 font-mono font-bold">${z.id}</td><td class="py-2 px-3">${z.name}</td><td class="py-2 px-3">${z.grainType}</td><td class="py-2 px-3 font-mono">${z.batchId}</td><td class="py-2 px-3 font-mono">${z.quantitySacks}</td><td class="py-2 px-3"><button type="button" data-settings-edit="${z.id}" class="px-2.5 py-1 rounded-lg border border-slate-200 hover:bg-slate-50 font-semibold cursor-pointer">Edit</button></td></tr>`).join('')}</tbody></table>`;
+          sTable.querySelectorAll('[data-settings-edit]').forEach(b => b.addEventListener('click', () => openZoneModal(b.getAttribute('data-settings-edit'))));
+        }
+
+        // Dispatch Table (Filtered & Sorted)
+        const dSearch = (document.getElementById('dispatch-search')?.value || '').toLowerCase();
+        const dZone = document.getElementById('dispatch-zone-filter')?.value || 'ALL';
+        const dGrain = document.getElementById('dispatch-grain-filter')?.value || 'ALL';
+        const dSort = document.getElementById('dispatch-sort-by')?.value || 'PRIORITY';
+
+        let dList = ranked.filter(z => {
+          const mBatch = `${z.batchId} ${z.id} ${z.name}`.toLowerCase().includes(dSearch);
+          const mZone = dZone === 'ALL' || z.id === dZone;
+          const mGrain = dGrain === 'ALL' || z.grainType === dGrain;
+          return mBatch && mZone && mGrain;
+        });
+
+        if (dSort === 'RISK') {
+          const ord = { CRITICAL: 3, WARNING: 2, SAFE: 1 };
+          dList.sort((a, b) => (ord[b.overallRisk] - ord[a.overallRisk]) || (b.priorityScore - a.priorityScore));
+        } else if (dSort === 'DURATION') {
+          dList.sort((a, b) => b.storageDays - a.storageDays);
+        } else if (dSort === 'SACKS') {
+          dList.sort((a, b) => b.quantitySacks - a.quantitySacks);
+        }
+
+        document.getElementById('dispatch-table-body').innerHTML = dList.length === 0
+          ? '<tr><td colspan="8" class="py-8 text-center text-xs text-slate-500">No batches match the selected filters.</td></tr>'
+          : dList.map(z => `
+          <tr class="hover:bg-slate-50">
+            <td class="py-3 px-3 font-mono font-extrabold text-forest-800">#${z.dispatchRank}</td>
+            <td class="py-3 px-3"><div class="font-bold text-slate-900 font-mono">${z.batchId}</div><div class="text-[11px] text-slate-500">${z.id} • ${z.name}</div></td>
+            <td class="py-3 px-3"><div class="text-slate-800 font-medium">${z.grainType}</div><div class="text-[11px] text-slate-500">${z.quantitySacks} sacks • ${z.storageDays}d</div></td>
+            <td class="py-3 px-3 font-mono text-[11px]">${z.temperature.toFixed(1)}°C / ${z.humidity.toFixed(0)}% / ${Math.round(z.moisture)}</td>
+            <td class="py-3 px-3 text-[11px] font-semibold">${z.webcamStatus}</td>
+            <td class="py-3 px-3">
+              <div class="flex items-center gap-1.5">${riskBadgeHtml(z.overallRisk)} <span class="font-mono font-bold text-slate-900">${z.priorityScore}/100</span></div>
+              <div class="text-[10px] text-slate-500 mt-0.5">${z.factors.slice(0, 2).map(f => `${f.label} (+${f.points})`).join(', ')}</div>
+            </td>
+            <td class="py-3 px-3 text-[11px]">
+              <div class="font-semibold text-slate-700">${z.recommendedAction}</div>
+              ${z.actionTaken ? `<div class="text-emerald-700 mt-0.5">Recorded: ${z.actionTaken}</div>` : ''}
+              ${z.inspectedMark ? '<span class="inline-block mt-0.5 px-1.5 py-0.5 rounded bg-emerald-100 text-emerald-800 text-[10px] font-bold">Inspected</span>' : ''}
+            </td>
+            <td class="py-3 px-3">
+              <button type="button" data-dispatch-detail="${z.id}" class="px-2.5 py-1.5 rounded-lg bg-forest-700 hover:bg-forest-800 text-white text-[11px] font-semibold cursor-pointer">Explain / Act</button>
+            </td>
+          </tr>
+        `).join('');
+
+        document.querySelectorAll('[data-dispatch-detail]').forEach(btn => {
+          btn.addEventListener('click', () => openDispatchDetailModal(btn.getAttribute('data-dispatch-detail')));
+        });
+
+        syncVisionHardwareUI(hwZone);
+        renderVisionHistory();
+
+        // Analytics Comparison Chart
+        if (zoneCompChart) {
+          zoneCompChart.data.labels = zones.map(z => z.id);
+          zoneCompChart.data.datasets[0].data = zones.map(z => z.priorityScore);
+          zoneCompChart.data.datasets[0].backgroundColor = zones.map(z =>
+            z.overallRisk === 'CRITICAL' ? '#dc2626' : z.overallRisk === 'WARNING' ? '#d97706' : '#059669'
+          );
+          zoneCompChart.update();
+        }
+      }
+
+      // -------------------- DEMO SIMULATION TICK --------------------
+      function runDemoTick() {
+        const hwZone = state.zones.find(z => z.id === state.activeHardwareZoneId) || state.zones[0];
+        if (!hwZone) return;
+
+        if (state.mode === 'demo') {
+          state.zones.forEach(z => {
+            if (state.jitterEnabled) {
+              z.temperature = Math.min(50, Math.max(15, z.temperature + (Math.random() - 0.5) * 0.3));
+              z.humidity = Math.min(100, Math.max(20, z.humidity + (Math.random() - 0.5) * 0.6));
+              z.moisture = Math.min(1023, Math.max(200, Math.round(z.moisture + (Math.random() - 0.5) * 6)));
+            }
+            z.lastUpdated = new Date().toLocaleTimeString([], { hour12: false });
+          });
+          pushTrendPoint(hwZone.temperature, hwZone.humidity, hwZone.moisture);
+        }
+        renderAll();
+      }
+
+      // -------------------- WEB SERIAL (PRESERVED @ 9600 BAUD) --------------------
+      function showSerialInfo(msg) {
+        document.getElementById('serial-info-text').textContent = msg;
+        document.getElementById('serial-info-banner').classList.remove('hidden');
+      }
+
+      function appendSerialRaw(line) {
+        const log = document.getElementById('serial-raw-log');
+        const div = document.createElement('div');
+        div.textContent = `[${new Date().toLocaleTimeString([], { hour12: false })}] ${line}`;
+        log.appendChild(div);
+        while (log.children.length > 50) log.firstElementChild.remove();
+        log.scrollTop = log.scrollHeight;
+      }
+
+      function parseArduinoLine(line) {
+        const trimmed = line.trim();
+        if (!trimmed) return;
+        appendSerialRaw(trimmed);
+        if (/^(?:ACK|ERR|SYS):/i.test(trimmed)) {
+          state.lastSerialAck = trimmed;
+          const ackEl = document.getElementById('vision-serial-ack');
+          if (ackEl) ackEl.textContent = `Last HW Ack: ${trimmed}`;
+          if (/^ERR:/i.test(trimmed)) showToast(`Arduino Error: ${trimmed}`, 'error');
+          return;
+        }
+
+        const tempMatch = trimmed.match(/Temp:\s*(-?\d+(?:\.\d+)?)/i);
+        const humMatch = trimmed.match(/Humidity:\s*(-?\d+(?:\.\d+)?)/i);
+        const moistMatch = trimmed.match(/(?:Moisture|Soil(?:\s*Value)?):\s*(\d+)/i);
+
+        const target = state.zones.find(z => z.id === state.activeHardwareZoneId);
+        if (!target) return;
+
+        let updated = false;
+        if (tempMatch) { target.temperature = parseFloat(tempMatch[1]); updated = true; }
+        if (humMatch) { target.humidity = parseFloat(humMatch[1]); updated = true; }
+        if (moistMatch) { target.moisture = parseInt(moistMatch[1], 10); updated = true; }
+        if (/DHT11:\s*ERROR/i.test(trimmed)) addEventLog('Arduino reported DHT11 read error (Pin 3).', 'warning');
+
+        if (updated) {
+          state.lastSerialAt = Date.now();
+          target.dataSource = 'LIVE_ARDUINO';
+          target.lastUpdated = new Date().toLocaleTimeString([], { hour12: false });
+          pushTrendPoint(target.temperature, target.humidity, target.moisture);
+          renderAll();
+        }
+      }
+
+      async function sendCharToArduino(char) {
+        if (state.mode !== 'serial' || !state.serialPort || !state.serialPort.writable) return;
+        if (state.lastSentCamChar === char) return;
+        try {
+          const writer = state.serialPort.writable.getWriter();
+          await writer.write(new TextEncoder().encode(char));
+          writer.releaseLock();
+          state.lastSentCamChar = char;
+        } catch (_) {}
+      }
+
+      async function connectArduinoSerial() {
+        if (!('serial' in navigator)) {
+          showSerialInfo('Web Serial API requires Google Chrome or Microsoft Edge on desktop. Demo Mode remains active.');
+          showToast('Web Serial requires Chrome or Edge on desktop.', 'warning');
+          return;
+        }
+        try {
+          const port = await navigator.serial.requestPort();
+          await port.open({ baudRate: 9600 });
+          state.serialPort = port;
+          state.serialKeepReading = true;
+          state.mode = 'serial';
+          document.getElementById('serial-raw-log').innerHTML = '';
+          document.getElementById('btn-serial-disconnect').classList.remove('hidden');
+          document.getElementById('connection-text').textContent = 'Live Arduino USB (9600)';
+          document.getElementById('connection-pill').className = 'inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs font-semibold';
+          document.getElementById('connection-dot').className = 'w-2 h-2 rounded-full bg-emerald-500 animate-pulse';
+          showToast('Arduino Uno connected at 9600 baud!', 'success');
+          addEventLog(`Arduino USB Serial connected to Zone ${state.activeHardwareZoneId}.`, 'info');
+          readSerialLoop();
+          renderAll();
+        } catch (err) {
+          if (!err || err.name !== 'NotFoundError') {
+            showSerialInfo(`Could not connect: ${err.message || err}. Close Arduino IDE Serial Monitor first.`);
+          }
+        }
+      }
+
+      async function readSerialLoop() {
+        const decoder = new TextDecoderStream();
+        const closed = state.serialPort.readable.pipeTo(decoder.writable);
+        const reader = decoder.readable.getReader();
+        state.serialReader = reader;
+        let buffer = '';
+        try {
+          while (state.serialKeepReading) {
+            const { value, done } = await reader.read();
+            if (done) break;
+            if (value) {
+              buffer += value;
+              const lines = buffer.split(/\r?\n/);
+              buffer = lines.pop();
+              for (const line of lines) parseArduinoLine(line);
+            }
+          }
+        } catch (_) {
+          if (state.serialKeepReading) addEventLog('Arduino USB connection lost.', 'warning');
+        } finally {
+          try { reader.releaseLock(); await closed.catch(() => {}); } catch (_) {}
+          if (state.serialKeepReading) await disconnectArduinoSerial();
+        }
+      }
+
+      async function disconnectArduinoSerial() {
+        state.serialKeepReading = false;
+        try {
+          if (state.serialReader) { await state.serialReader.cancel(); state.serialReader = null; }
+          if (state.serialPort) { await state.serialPort.close(); state.serialPort = null; }
+        } catch (_) {}
+        state.mode = 'demo';
+        state.lastSentCamChar = null;
+        document.getElementById('btn-serial-disconnect').classList.add('hidden');
+        document.getElementById('connection-text').textContent = 'Demo / Simulation Data';
+        document.getElementById('connection-pill').className = 'inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-amber-50 border border-amber-200 text-amber-800 text-xs font-semibold';
+        document.getElementById('connection-dot').className = 'w-2 h-2 rounded-full bg-amber-500 animate-pulse';
+        addEventLog('Disconnected Arduino USB Serial. Returned to Demo Mode.', 'info');
+        renderAll();
+      }
+
+      // -------------------- PROTOTYPE GRAIN VISION SCREENER (PLUGGABLE INTERFACE) --------------------
+      // Replaceable with a trained TF.js / ONNX / backend vision model by swapping screenImageData().
+      const GrainVisionScreener = {
+        modelLabel: 'Prototype Image-Processing Screener (HSV + Connected-Component Clustering)',
+        rgbToOpenCvHsv(r, g, b) {
+          const rn = r / 255, gn = g / 255, bn = b / 255;
+          const max = Math.max(rn, gn, bn), min = Math.min(rn, gn, bn), d = max - min;
+          let h = 0;
+          if (d !== 0) {
+            if (max === rn) h = 60 * (((gn - bn) / d) % 6);
+            else if (max === gn) h = 60 * (((bn - rn) / d) + 2);
+            else h = 60 * (((rn - gn) / d) + 4);
+          }
+          if (h < 0) h += 360;
+          return [h / 2, max === 0 ? 0 : (d / max) * 255, max * 255];
+        },
+        async screenImageData(imageData, config) {
+          const { width, height, data } = imageData;
+          const gridW = 160, gridH = Math.max(90, Math.round((height / width) * 160));
+          const maskGrid = new Uint8Array(gridW * gridH);
+          const lumaGrid = new Float32Array(gridW * gridH);
+
+          let sumV = 0, blownCount = 0, tooDarkCount = 0, flaggedPixels = 0;
+          const totalGrid = gridW * gridH;
+
+          for (let gy = 0; gy < gridH; gy++) {
+            const sy = Math.min(height - 1, Math.floor((gy / gridH) * height));
+            for (let gx = 0; gx < gridW; gx++) {
+              const sx = Math.min(width - 1, Math.floor((gx / gridW) * width));
+              const idx = (sy * width + sx) * 4;
+              const r = data[idx], g = data[idx + 1], b = data[idx + 2];
+              const [h, s, v] = this.rgbToOpenCvHsv(r, g, b);
+              const gIdx = gy * gridW + gx;
+              lumaGrid[gIdx] = v;
+              sumV += v;
+              if (v > 248) blownCount++;
+              if (v < 15) tooDarkCount++;
+
+              const isDarkDiscolored = v <= config.darknessV && v >= 6;
+              const isOliveFungalTint = (h >= 35 && h <= 85 && s >= 40 && v >= 20 && v <= 195);
+              if (isDarkDiscolored || isOliveFungalTint) {
+                maskGrid[gIdx] = 1;
+                flaggedPixels++;
+              }
+            }
+          }
+
+          // Edge sharpness estimate (mean neighbor gradient)
+          let gradSum = 0, gradCount = 0;
+          for (let gy = 1; gy < gridH - 1; gy++) {
+            for (let gx = 1; gx < gridW - 1; gx++) {
+              const c = gy * gridW + gx;
+              gradSum += Math.abs(lumaGrid[c] - lumaGrid[c - 1]) + Math.abs(lumaGrid[c] - lumaGrid[c - gridW]);
+              gradCount += 2;
+            }
+          }
+          const avgV = sumV / totalGrid;
+          const sharpness = gradCount ? gradSum / gradCount : 0;
+          const blownPct = (blownCount / totalGrid) * 100;
+
+          // 4-connected component clustering to avoid flagging a few isolated dark pixels
+          const visited = new Uint8Array(totalGrid);
+          const regions = [];
+          const minClusterPx = 18;
+          const queue = new Int32Array(totalGrid);
+
+          for (let i = 0; i < totalGrid; i++) {
+            if (maskGrid[i] === 1 && !visited[i]) {
+              let head = 0, tail = 0;
+              queue[tail++] = i;
+              visited[i] = 1;
+              let minX = gridW, maxX = 0, minY = gridH, maxY = 0, area = 0;
+              while (head < tail) {
+                const cur = queue[head++];
+                const cx = cur % gridW, cy = Math.floor(cur / gridW);
+                area++;
+                if (cx < minX) minX = cx;
+                if (cx > maxX) maxX = cx;
+                if (cy < minY) minY = cy;
+                if (cy > maxY) maxY = cy;
+
+                const nbrs = [cx > 0 ? cur - 1 : -1, cx < gridW - 1 ? cur + 1 : -1, cy > 0 ? cur - gridW : -1, cy < gridH - 1 ? cur + gridW : -1];
+                for (const n of nbrs) {
+                  if (n >= 0 && maskGrid[n] === 1 && !visited[n]) {
+                    visited[n] = 1;
+                    queue[tail++] = n;
+                  }
+                }
+              }
+              if (area >= minClusterPx) {
+                regions.push({
+                  x: minX / gridW,
+                  y: minY / gridH,
+                  w: (maxX - minX + 1) / gridW,
+                  h: (maxY - minY + 1) / gridH,
+                  areaPct: (area / totalGrid) * 100,
+                });
+              }
+            }
+          }
+
+          const clusteredAreaPct = regions.reduce((acc, r) => acc + r.areaPct, 0);
+          const rawAreaPct = (flaggedPixels / totalGrid) * 100;
+
+          // Quality & classification
+          const poorQuality = avgV < 38 || blownPct > 45 || sharpness < 5.5;
+          let classification = 'GREEN';
+          let explanation = '';
+          let nextAction = 'Acceptable for routine storage';
+          let confidence = null;
+
+          if (poorQuality) {
+            classification = 'AMBER';
+            explanation = `Uncertain image quality (avg brightness ${avgV.toFixed(0)}/255, sharpness ${sharpness.toFixed(1)}). Retake in even lighting before relying on screening.`;
+            nextAction = 'Retake sample photo in clearer lighting';
+          } else if (clusteredAreaPct >= config.moldPct || (regions.length >= 2 && clusteredAreaPct >= config.moldPct * 0.6)) {
+            classification = 'RED';
+            explanation = `Prototype screener detected ${regions.length} contiguous dark/discolored region(s) covering ${clusteredAreaPct.toFixed(1)}% of the sample. Flagged for physical inspection (not a definitive lab diagnosis).`;
+            nextAction = 'Inspect sample physically & isolate batch if confirmed';
+            confidence = Math.min(92, Math.round(58 + sharpness * 1.4 + Math.min(20, clusteredAreaPct)));
+          } else if (rawAreaPct >= config.moldPct * 0.55 || regions.length === 1) {
+            classification = 'AMBER';
+            explanation = `Borderline or mixed discoloration (${clusteredAreaPct.toFixed(1)}% clustered, ${regions.length} region). Cannot reliably classify as clear or deteriorated.`;
+            nextAction = 'Retake closer sample or inspect manually';
+            confidence = Math.min(68, Math.round(42 + sharpness));
+          } else {
+            classification = 'GREEN';
+            explanation = `No target discoloration regions above threshold (${clusteredAreaPct.toFixed(1)}% clustered). Grain appears visually acceptable under current screening conditions.`;
+            nextAction = 'Routine storage monitoring';
+            confidence = Math.min(90, Math.round(62 + sharpness * 1.3));
+          }
+
+          return {
+            classification,
+            affectedPct: clusteredAreaPct,
+            regionCount: regions.length,
+            regions,
+            confidence,
+            explanation,
+            nextAction,
+            maskGrid,
+            gridW,
+            gridH,
+          };
+        },
+      };
+
+      // -------------------- EXPLAINABLE ARDUINO INDICATOR CONTROLLER --------------------
+      function evaluateHardwareDecision(zone) {
+        const isSerialConnected = state.mode === 'serial' && !!state.serialPort;
+        const isFresh = isSerialConnected && (Date.now() - state.lastSerialAt < 15000);
+
+        if (state.manualIndicatorOverride) {
+          const ov = state.manualIndicatorOverride;
+          return {
+            status: ov,
+            cmd: ov === 'RED' ? 'R' : ov === 'GREEN' ? 'G' : 'A',
+            reason: `Manual indicator test active: ${ov}.`,
+            isSerialConnected,
+          };
+        }
+
+        const t = state.thresholds;
+        const envCritical = zone && (zone.temperature > t.MAX_TEMP || zone.humidity > t.MAX_HUM || zone.moisture < t.SAFE_MOISTURE);
+        const visionCritical = zone && zone.webcamStatus === 'SUSPECTED_MOLD';
+        const visionUncertain = !zone || zone.webcamStatus === 'UNSCREENED' || zone.webcamStatus === 'UNCERTAIN';
+
+        if (visionCritical || envCritical) {
+          return {
+            status: 'RED',
+            cmd: 'R',
+            reason: visionCritical ? 'Visual screening flagged suspected discoloration.' : 'Environmental sensor reading crossed critical threshold.',
+            isSerialConnected,
+          };
+        }
+        if (!isSerialConnected || !isFresh || visionUncertain) {
+          const why = !isSerialConnected ? 'Arduino disconnected' : !isFresh ? 'sensor data stale/waiting' : 'visual screening pending or uncertain';
+          return {
+            status: 'UNCERTAIN',
+            cmd: 'A',
+            reason: `Uncertain (${why}) — Green bulb held OFF to prevent false healthy status.`,
+            isSerialConnected,
+          };
+        }
+        return {
+          status: 'GREEN',
+          cmd: 'G',
+          reason: 'Visual screening clear and live Arduino sensors within safe thresholds.',
+          isSerialConnected,
+        };
+      }
+
+      function syncVisionHardwareUI(hwZone) {
+        const decision = evaluateHardwareDecision(hwZone);
+        const connLabel = document.getElementById('vision-hw-conn-label');
+        const toggleBtn = document.getElementById('btn-vision-serial-toggle');
+        const gLed = document.getElementById('vision-green-led');
+        const rLed = document.getElementById('vision-red-led');
+        const gTxt = document.getElementById('vision-green-txt');
+        const rTxt = document.getElementById('vision-red-txt');
+        const ruleBox = document.getElementById('vision-decision-rule-box');
+
+        if (connLabel) {
+          connLabel.textContent = decision.isSerialConnected ? 'Arduino Connected @ 9600 baud (Live Hardware)' : 'Arduino Disconnected (Simulated Preview Only)';
+          connLabel.className = `text-[11px] font-semibold ${decision.isSerialConnected ? 'text-emerald-700' : 'text-amber-700'}`;
+        }
+        if (toggleBtn) toggleBtn.textContent = decision.isSerialConnected ? 'Disconnect' : 'Connect Arduino';
+
+        const redOn = decision.status === 'RED';
+        const greenOn = decision.status === 'GREEN';
+        if (gLed) gLed.className = greenOn ? 'w-3.5 h-3.5 rounded-full bg-emerald-500 animate-led-green' : 'w-3.5 h-3.5 rounded-full bg-slate-300';
+        if (rLed) rLed.className = redOn ? 'w-3.5 h-3.5 rounded-full bg-red-500 animate-led-red' : 'w-3.5 h-3.5 rounded-full bg-slate-300';
+        if (gTxt) gTxt.textContent = greenOn ? 'ON' : decision.status === 'UNCERTAIN' ? 'OFF (Uncertain)' : 'OFF';
+        if (rTxt) rTxt.textContent = redOn ? 'ON' : 'OFF';
+
+        if (ruleBox) {
+          ruleBox.className = `text-[11px] p-2.5 rounded-xl border ${decision.status === 'RED' ? 'bg-red-50 border-red-200 text-red-900' : decision.status === 'GREEN' ? 'bg-emerald-50 border-emerald-200 text-emerald-900' : 'bg-amber-50 border-amber-200 text-amber-900'}`;
+          ruleBox.innerHTML = `<strong>Decision Rule (${decision.status}):</strong> ${decision.reason}`;
+        }
+        sendCharToArduino(decision.cmd);
+      }
+
+      // -------------------- WEBCAM CAPTURE, UPLOAD & SCREENING --------------------
+      function showCamError(msg) {
+        document.getElementById('vision-cam-error-text').textContent = msg;
+        document.getElementById('vision-cam-error').classList.remove('hidden');
+      }
+
+      async function refreshCameraDevices() {
+        if (!navigator.mediaDevices || !navigator.mediaDevices.enumerateDevices) return;
+        try {
+          const devices = await navigator.mediaDevices.enumerateDevices();
+          state.videoDevices = devices.filter(d => d.kind === 'videoinput');
+          document.getElementById('btn-switch-cam').classList.toggle('hidden', state.videoDevices.length < 2);
+        } catch (_) {}
+      }
+
+      async function startWebcam() {
+        if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+          showCamError('Browser camera API is unavailable. Use Upload Image to screen a grain photo.');
+          document.getElementById('webcam-placeholder-title').textContent = 'Webcam Unavailable';
+          return;
+        }
+        try {
+          if (state.mediaStream) state.mediaStream.getTracks().forEach(t => t.stop());
+          const constraints = state.videoDevices.length > 1 && state.videoDevices[state.activeDeviceIndex]
+            ? { video: { deviceId: { exact: state.videoDevices[state.activeDeviceIndex].deviceId } }, audio: false }
+            : { video: { facingMode: state.facingMode, width: { ideal: 640 }, height: { ideal: 360 } }, audio: false };
+
+          const stream = await navigator.mediaDevices.getUserMedia(constraints);
+          state.mediaStream = stream;
+          state.camActive = true;
+          await refreshCameraDevices();
+
+          const video = document.getElementById('webcam-video');
+          video.srcObject = stream;
+          await video.play();
+          video.classList.remove('hidden');
+          document.getElementById('webcam-overlay').classList.remove('hidden');
+          document.getElementById('captured-canvas').classList.add('hidden');
+          document.getElementById('detection-overlay-canvas').classList.add('hidden');
+          document.getElementById('webcam-placeholder').classList.add('hidden');
+          document.getElementById('vision-cam-error').classList.add('hidden');
+          document.getElementById('btn-capture-image').disabled = false;
+          document.getElementById('btn-retake-image').classList.add('hidden');
+          document.getElementById('btn-rescreen-captured').classList.add('hidden');
+          document.getElementById('btn-toggle-cam').innerHTML = '<span>Stop Camera</span>';
+          document.getElementById('cam-status-badge').textContent = 'LIVE CAMERA';
+          drawLiveRoiOverlay();
+          addEventLog('Live webcam started for grain inspection.', 'info');
+        } catch (err) {
+          const msg = err.name === 'NotAllowedError' ? 'Camera permission denied. Allow camera access or use Upload Image.' : `Camera unavailable: ${err.message || err}`;
+          showCamError(msg);
+          document.getElementById('webcam-placeholder-title').textContent = 'Camera Permission / Access Issue';
+          showToast(msg, 'error');
+        }
+      }
+
+      function stopWebcam() {
+        state.camActive = false;
+        if (state.rafId) cancelAnimationFrame(state.rafId);
+        if (state.mediaStream) { state.mediaStream.getTracks().forEach(t => t.stop()); state.mediaStream = null; }
+        document.getElementById('webcam-video').classList.add('hidden');
+        document.getElementById('webcam-overlay').classList.add('hidden');
+        document.getElementById('btn-capture-image').disabled = true;
+        document.getElementById('btn-toggle-cam').innerHTML = '<span>Start Camera</span>';
+        if (!state.currentCapture) {
+          document.getElementById('webcam-placeholder').classList.remove('hidden');
+          document.getElementById('cam-status-badge').textContent = 'CAMERA IDLE';
+        }
+      }
+
+      function drawLiveRoiOverlay() {
+        if (!state.camActive) return;
+        const video = document.getElementById('webcam-video');
+        const oCanvas = document.getElementById('webcam-overlay');
+        if (video.videoWidth && oCanvas.width !== video.videoWidth) {
+          oCanvas.width = video.videoWidth;
+          oCanvas.height = video.videoHeight;
+        }
+        if (oCanvas.width) {
+          const ctx = oCanvas.getContext('2d');
+          ctx.clearRect(0, 0, oCanvas.width, oCanvas.height);
+          const padX = Math.round(oCanvas.width * 0.12), padY = Math.round(oCanvas.height * 0.12);
+          ctx.strokeStyle = 'rgba(16, 185, 129, 0.85)';
+          ctx.lineWidth = 2;
+          ctx.setLineDash([8, 6]);
+          ctx.strokeRect(padX, padY, oCanvas.width - padX * 2, oCanvas.height - padY * 2);
+          ctx.setLineDash([]);
+        }
+        state.rafId = requestAnimationFrame(drawLiveRoiOverlay);
+      }
+
+      async function analyzeCapturedCanvas() {
+        const capCanvas = document.getElementById('captured-canvas');
+        const ovCanvas = document.getElementById('detection-overlay-canvas');
+        const mCanvas = document.getElementById('mask-canvas');
+        if (!capCanvas.width || !capCanvas.height) return;
+
+        document.getElementById('vision-loading-overlay').classList.remove('hidden');
+        await new Promise(r => setTimeout(r, 80));
+
+        const ctx = capCanvas.getContext('2d', { willReadFrequently: true });
+        const imgData = ctx.getImageData(0, 0, capCanvas.width, capCanvas.height);
+        const result = await GrainVisionScreener.screenImageData(imgData, {
+          darknessV: state.thresholds.DARKNESS_V,
+          moldPct: state.thresholds.MOLD_PCT,
+        });
+
+        // Render detection bounding boxes + mask overlay
+        ovCanvas.width = capCanvas.width;
+        ovCanvas.height = capCanvas.height;
+        const oCtx = ovCanvas.getContext('2d');
+        oCtx.clearRect(0, 0, ovCanvas.width, ovCanvas.height);
+        result.regions.forEach((reg, idx) => {
+          const rx = reg.x * ovCanvas.width, ry = reg.y * ovCanvas.height;
+          const rw = reg.w * ovCanvas.width, rh = reg.h * ovCanvas.height;
+          oCtx.strokeStyle = result.classification === 'RED' ? '#ef4444' : '#f59e0b';
+          oCtx.lineWidth = Math.max(2, Math.round(ovCanvas.width / 220));
+          oCtx.strokeRect(rx, ry, rw, rh);
+          oCtx.fillStyle = result.classification === 'RED' ? 'rgba(239,68,68,0.16)' : 'rgba(245,158,11,0.16)';
+          oCtx.fillRect(rx, ry, rw, rh);
+          oCtx.fillStyle = result.classification === 'RED' ? '#dc2626' : '#d97706';
+          oCtx.font = 'bold 12px Inter, sans-serif';
+          oCtx.fillText(`#${idx + 1}`, rx + 4, Math.max(14, ry + 14));
+        });
+        ovCanvas.classList.toggle('hidden', !state.showMask);
+
+        // Render binary mask PIP
+        mCanvas.width = result.gridW;
+        mCanvas.height = result.gridH;
+        const mCtx = mCanvas.getContext('2d');
+        const mImg = mCtx.createImageData(result.gridW, result.gridH);
+        for (let i = 0; i < result.maskGrid.length; i++) {
+          const val = result.maskGrid[i] ? 255 : 0;
+          mImg.data[i * 4] = val; mImg.data[i * 4 + 1] = val; mImg.data[i * 4 + 2] = val; mImg.data[i * 4 + 3] = 255;
+        }
+        mCtx.putImageData(mImg, 0, 0);
+        document.getElementById('mask-preview-wrapper').classList.toggle('hidden', !state.showMask);
+
+        // Create small thumbnail for history
+        const thumb = document.createElement('canvas');
+        thumb.width = 160;
+        thumb.height = Math.round((capCanvas.height / capCanvas.width) * 160);
+        thumb.getContext('2d').drawImage(capCanvas, 0, 0, thumb.width, thumb.height);
+
+        const zoneId = document.getElementById('vision-zone-select').value;
+        const grainType = document.getElementById('vision-grain-input').value.trim();
+        const batchId = document.getElementById('vision-batch-input').value.trim();
+        const timestamp = new Date().toLocaleString();
+
+        state.currentCapture = {
+          ...result,
+          zoneId,
+          grainType,
+          batchId,
+          timestamp,
+          thumbUrl: thumb.toDataURL('image/jpeg', 0.65),
+        };
+        state.moldPercent = result.affectedPct;
+
+        document.getElementById('vision-loading-overlay').classList.add('hidden');
+        renderVisionResultPanel();
+      }
+
+      function renderVisionResultPanel() {
+        const res = state.currentCapture;
+        if (!res) return;
+        const badge = document.getElementById('vr-badge');
+        const title = document.getElementById('vr-title');
+        const bar = document.getElementById('bar-mold');
+
+        if (res.classification === 'RED') {
+          badge.className = 'px-2.5 py-1 rounded-full text-xs font-bold bg-red-100 text-red-700 border border-red-200';
+          badge.textContent = 'RED • SUSPECTED DISCOLORATION';
+          title.textContent = 'Suspected Deterioration Flagged';
+          bar.className = 'h-full rounded-full bg-red-500 transition-all duration-200';
+        } else if (res.classification === 'AMBER') {
+          badge.className = 'px-2.5 py-1 rounded-full text-xs font-bold bg-amber-100 text-amber-800 border border-amber-200';
+          badge.textContent = 'AMBER • UNCERTAIN';
+          title.textContent = 'Uncertain / Low-Confidence Sample';
+          bar.className = 'h-full rounded-full bg-amber-500 transition-all duration-200';
+        } else {
+          badge.className = 'px-2.5 py-1 rounded-full text-xs font-bold bg-emerald-100 text-emerald-800 border border-emerald-200';
+          badge.textContent = 'GREEN • NO TARGET DISCOLORATION';
+          title.textContent = 'Visually Acceptable Sample';
+          bar.className = 'h-full rounded-full bg-emerald-500 transition-all duration-200';
+        }
+
+        document.getElementById('val-mold-pct').textContent = `${res.affectedPct.toFixed(1)}%`;
+        bar.style.width = `${Math.min(100, res.affectedPct)}%`;
+        document.getElementById('vr-regions').textContent = res.regionCount;
+        document.getElementById('vr-confidence').textContent = res.confidence !== null ? `${res.confidence}%` : 'Low';
+        document.getElementById('vr-explanation').textContent = res.explanation;
+        document.getElementById('vr-zone').textContent = res.zoneId;
+        document.getElementById('vr-batch').textContent = res.batchId;
+        document.getElementById('vr-time').textContent = res.timestamp;
+        document.getElementById('vr-action').textContent = res.nextAction;
+        document.getElementById('btn-save-vision-result').disabled = false;
+        document.getElementById('cam-status-badge').textContent = `${res.classification} (${res.affectedPct.toFixed(1)}%)`;
+      }
+
+      function renderVisionHistory() {
+        const container = document.getElementById('vision-history-list');
+        if (!container) return;
+        if (state.inspectionHistory.length === 0) {
+          container.innerHTML = '<div class="p-6 rounded-xl bg-slate-50 border border-slate-200 text-center text-xs text-slate-500">No saved grain inspections yet. Capture or upload a sample and click Save Screening Result.</div>';
+          return;
+        }
+        container.innerHTML = `
+          <table class="w-full text-left border-collapse text-xs">
+            <thead>
+              <tr class="border-b border-slate-200 bg-slate-50 text-[11px] uppercase text-slate-500">
+                <th class="py-2.5 px-3">Sample</th>
+                <th class="py-2.5 px-3">Timestamp</th>
+                <th class="py-2.5 px-3">Zone / Batch</th>
+                <th class="py-2.5 px-3">Result</th>
+                <th class="py-2.5 px-3">Area / Regions</th>
+                <th class="py-2.5 px-3">Action</th>
+              </tr>
+            </thead>
+            <tbody class="divide-y divide-slate-100">
+              ${state.inspectionHistory.map((h, i) => `
+                <tr class="hover:bg-slate-50">
+                  <td class="py-2 px-3"><img src="${h.thumbUrl}" alt="Sample ${h.batchId}" class="w-14 h-9 object-cover rounded border border-slate-200" /></td>
+                  <td class="py-2 px-3 font-mono text-[11px] text-slate-600">${h.timestamp}</td>
+                  <td class="py-2 px-3"><div class="font-bold text-slate-900">${h.zoneId} • ${h.grainType}</div><div class="font-mono text-slate-500">${h.batchId}</div></td>
+                  <td class="py-2 px-3"><span class="px-2 py-0.5 rounded-full font-bold ${h.classification === 'RED' ? 'bg-red-100 text-red-700' : h.classification === 'AMBER' ? 'bg-amber-100 text-amber-800' : 'bg-emerald-100 text-emerald-800'}">${h.classification}</span></td>
+                  <td class="py-2 px-3 font-mono">${h.affectedPct.toFixed(1)}% (${h.regionCount} reg)</td>
+                  <td class="py-2 px-3"><button type="button" data-view-hist="${i}" class="px-2.5 py-1 rounded-lg border border-slate-200 hover:bg-slate-100 font-semibold cursor-pointer">Inspect</button></td>
+                </tr>
+              `).join('')}
+            </tbody>
+          </table>
+        `;
+        container.querySelectorAll('[data-view-hist]').forEach(btn => {
+          btn.addEventListener('click', () => {
+            const item = state.inspectionHistory[parseInt(btn.getAttribute('data-view-hist'), 10)];
+            if (item) {
+              state.currentCapture = item;
+              renderVisionResultPanel();
+              showToast(`Loaded past inspection for ${item.zoneId} (${item.batchId})`, 'info');
+            }
+          });
+        });
+      }
+
+      // -------------------- ZONE DETAIL & DISPATCH DETAIL MODALS --------------------
+      let activeDetailZoneId = null;
+      function openZoneDetailModal(zoneId) {
+        const z = getEvaluatedZones().find(item => item.id === zoneId);
+        if (!z) return;
+        activeDetailZoneId = zoneId;
+        document.getElementById('zd-title').textContent = `${z.id} — ${z.name} (${z.batchId})`;
+        const zoneInspections = state.inspectionHistory.filter(h => h.zoneId === z.id);
+        document.getElementById('zd-body').innerHTML = `
+          <div class="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+            <div class="p-3 rounded-xl bg-slate-50 border border-slate-200"><div class="text-slate-500">Grain &amp; Sacks</div><div class="font-bold text-slate-900 mt-0.5">${z.grainType} (${z.quantitySacks})</div></div>
+            <div class="p-3 rounded-xl bg-slate-50 border border-slate-200"><div class="text-slate-500">Storage Duration</div><div class="font-bold font-mono text-slate-900 mt-0.5">${z.storageDays} days</div></div>
+            <div class="p-3 rounded-xl bg-slate-50 border border-slate-200"><div class="text-slate-500">Overall Risk</div><div class="mt-0.5">${riskBadgeHtml(z.overallRisk)}</div></div>
+            <div class="p-3 rounded-xl bg-slate-50 border border-slate-200"><div class="text-slate-500">Dispatch Rank</div><div class="font-bold font-mono text-forest-800 mt-0.5">#${z.dispatchRank} (${z.priorityScore}/100)</div></div>
+          </div>
+          <div class="p-3.5 rounded-xl bg-slate-50 border border-slate-200 space-y-1.5">
+            <div class="font-bold text-slate-800">Sensor Telemetry (${z.isHwZone && state.mode === 'serial' ? 'Live Arduino USB' : 'Demo / Simulated'})</div>
+            <div class="font-mono text-slate-700">Temp: ${z.temperature.toFixed(1)}°C • Humidity: ${z.humidity.toFixed(1)}% • Resistive Probe (A0): ${Math.round(z.moisture)} / 1023 • Updated: ${z.lastUpdated}</div>
+          </div>
+          <div class="p-3.5 rounded-xl bg-slate-50 border border-slate-200 space-y-1.5">
+            <div class="font-bold text-slate-800">Prototype Risk Factors</div>
+            <div class="flex flex-wrap gap-1.5">${z.factors.map(f => `<span class="px-2 py-0.5 rounded bg-white border border-slate-200">${f.label}: <b>${f.points >= 0 ? '+' : ''}${f.points}</b> (${f.detail})</span>`).join('')}</div>
+          </div>
+          <div class="p-3.5 rounded-xl bg-slate-50 border border-slate-200 space-y-2">
+            <div class="font-bold text-slate-800">Zone Inspection History (${zoneInspections.length})</div>
+            ${zoneInspections.length === 0 ? '<div class="text-slate-500">No webcam inspections saved for this zone yet.</div>' : zoneInspections.slice(0, 3).map(h => `<div class="flex items-center justify-between bg-white p-2 rounded border border-slate-200"><span>${h.timestamp} • ${h.classification} (${h.affectedPct.toFixed(1)}%)</span><span class="font-mono">${h.batchId}</span></div>`).join('')}
+          </div>
+        `;
+        const modal = document.getElementById('zone-detail-modal');
+        modal.classList.remove('hidden');
+        modal.classList.add('flex');
+      }
+
+      function closeZoneDetailModal() {
+        const modal = document.getElementById('zone-detail-modal');
+        modal.classList.add('hidden');
+        modal.classList.remove('flex');
+      }
+
+      let activeDispatchZoneId = null;
+      function openDispatchDetailModal(zoneId) {
+        const z = getEvaluatedZones().find(item => item.id === zoneId);
+        if (!z) return;
+        activeDispatchZoneId = zoneId;
+        document.getElementById('dd-title').textContent = `Rank #${z.dispatchRank} • ${z.batchId} (${z.id} ${z.name})`;
+        const zoneInspections = state.inspectionHistory.filter(h => h.zoneId === z.id);
+        document.getElementById('dd-body').innerHTML = `
+          <div class="p-3.5 rounded-xl bg-slate-50 border border-slate-200 space-y-1.5">
+            <div class="font-bold text-slate-800">Explainable Prototype Risk Breakdown (${z.priorityScore}/100)</div>
+            <p class="text-[11px] text-slate-500">Prototype decision-support score — not a scientifically validated spoilage prediction.</p>
+            <div class="space-y-1 pt-1">${z.factors.map(f => `<div class="flex justify-between"><span>${f.label} (${f.detail})</span><span class="font-mono font-bold">${f.points >= 0 ? '+' : ''}${f.points} pts</span></div>`).join('')}</div>
+          </div>
+          <div class="p-3.5 rounded-xl bg-slate-50 border border-slate-200 space-y-1.5">
+            <div class="font-bold text-slate-800">Latest Visual Screening &amp; Recommendation</div>
+            <div>Status: <b>${z.webcamStatus}</b> • Recommended: <b>${z.recommendedAction}</b></div>
+            ${zoneInspections[0] ? `<img src="${zoneInspections[0].thumbUrl}" alt="Sample" class="w-32 h-20 object-cover rounded-lg border border-slate-200 mt-2" />` : '<div class="text-slate-500">No captured sample thumbnail saved yet.</div>'}
+          </div>
+        `;
+        const offSlider = document.getElementById('dd-priority-offset');
+        offSlider.value = z.manualPriorityOffset || 0;
+        document.getElementById('dd-offset-val').textContent = offSlider.value;
+        document.getElementById('dd-action-input').value = z.actionTaken || '';
+        document.getElementById('dd-inspected-check').checked = !!z.inspectedMark;
+
+        const modal = document.getElementById('dispatch-detail-modal');
+        modal.classList.remove('hidden');
+        modal.classList.add('flex');
+      }
+
+      function closeDispatchDetailModal() {
+        const modal = document.getElementById('dispatch-detail-modal');
+        modal.classList.add('hidden');
+        modal.classList.remove('flex');
+      }
+
+      // -------------------- ZONE MODAL --------------------
+      function openZoneModal(editId) {
+        const modal = document.getElementById('zone-modal');
+        modal.classList.remove('hidden');
+        modal.classList.add('flex');
+        if (editId) {
+          const z = state.zones.find(item => item.id === editId);
+          document.getElementById('zone-modal-title').textContent = `Edit Zone ${editId}`;
+          document.getElementById('zf-edit-id').value = editId;
+          document.getElementById('zf-id').value = z.id;
+          document.getElementById('zf-id').disabled = true;
+          document.getElementById('zf-name').value = z.name;
+          document.getElementById('zf-grain').value = z.grainType;
+          document.getElementById('zf-batch').value = z.batchId;
+          document.getElementById('zf-sacks').value = z.quantitySacks;
+        } else {
+          document.getElementById('zone-modal-title').textContent = 'Add Storage Zone';
+          document.getElementById('zf-edit-id').value = '';
+          document.getElementById('zf-id').disabled = false;
+          document.getElementById('zf-id').value = `Z-0${state.zones.length + 1}`;
+          document.getElementById('zf-name').value = '';
+          document.getElementById('zf-grain').value = '';
+          document.getElementById('zf-batch').value = `B-2026-10${state.zones.length + 1}`;
+          document.getElementById('zf-sacks').value = 400;
+        }
+      }
+
+      function closeZoneModal() {
+        const modal = document.getElementById('zone-modal');
+        modal.classList.add('hidden');
+        modal.classList.remove('flex');
+      }
+
+      // -------------------- EVENT WIRING --------------------
+      document.getElementById('btn-open-sidebar').addEventListener('click', () => {
+        document.getElementById('app-sidebar').classList.remove('-translate-x-full');
+        document.getElementById('sidebar-backdrop').classList.remove('hidden');
+      });
+      document.getElementById('btn-close-sidebar').addEventListener('click', () => {
+        document.getElementById('app-sidebar').classList.add('-translate-x-full');
+        document.getElementById('sidebar-backdrop').classList.add('hidden');
+      });
+      document.getElementById('sidebar-backdrop').addEventListener('click', () => {
+        document.getElementById('app-sidebar').classList.add('-translate-x-full');
+        document.getElementById('sidebar-backdrop').classList.add('hidden');
+      });
+
+      document.getElementById('btn-demo-mode').addEventListener('click', () => {
+        if (state.mode === 'serial') disconnectArduinoSerial();
+        else showToast('Already in Demo Mode.', 'info');
+      });
+      document.getElementById('btn-serial-connect').addEventListener('click', connectArduinoSerial);
+      document.getElementById('btn-serial-disconnect').addEventListener('click', disconnectArduinoSerial);
+      document.getElementById('btn-close-serial-info').addEventListener('click', () => document.getElementById('serial-info-banner').classList.add('hidden'));
+
+      document.getElementById('iot-zone-select').addEventListener('change', e => {
+        state.activeHardwareZoneId = e.target.value;
+        persistState();
+        renderAll();
+      });
+
+      document.getElementById('btn-close-zone-detail').addEventListener('click', closeZoneDetailModal);
+      document.getElementById('zd-btn-edit').addEventListener('click', () => { closeZoneDetailModal(); if (activeDetailZoneId) openZoneModal(activeDetailZoneId); });
+      document.getElementById('zd-btn-alerts').addEventListener('click', () => { closeZoneDetailModal(); window.location.hash = '#/alerts'; });
+      document.getElementById('zd-btn-dispatch').addEventListener('click', () => { closeZoneDetailModal(); window.location.hash = '#/dispatch'; });
+      document.getElementById('zd-btn-vision').addEventListener('click', () => {
+        closeZoneDetailModal();
+        if (activeDetailZoneId) {
+          document.getElementById('vision-zone-select').value = activeDetailZoneId;
+          syncVisionZoneFields();
+        }
+        window.location.hash = '#/vision';
+      });
+
+      document.getElementById('btn-close-dispatch-detail').addEventListener('click', closeDispatchDetailModal);
+      document.getElementById('btn-cancel-dispatch-detail').addEventListener('click', closeDispatchDetailModal);
+      document.getElementById('dd-priority-offset').addEventListener('input', e => { document.getElementById('dd-offset-val').textContent = e.target.value; });
+      document.getElementById('btn-save-dispatch-detail').addEventListener('click', () => {
+        const z = state.zones.find(item => item.id === activeDispatchZoneId);
+        if (!z) return;
+        z.manualPriorityOffset = parseInt(document.getElementById('dd-priority-offset').value, 10) || 0;
+        z.actionTaken = document.getElementById('dd-action-input').value.trim();
+        z.inspectedMark = document.getElementById('dd-inspected-check').checked;
+        persistState();
+        closeDispatchDetailModal();
+        addEventLog(`Dispatch handling updated for ${z.id} (${z.batchId}): ${z.actionTaken || 'Priority adjusted'}`, 'info');
+        showToast(`Saved handling update for ${z.batchId}`, 'success');
+        renderAll();
+      });
+
+      ['dispatch-search', 'dispatch-zone-filter', 'dispatch-grain-filter', 'dispatch-sort-by'].forEach(id => {
+        document.getElementById(id).addEventListener(id === 'dispatch-search' ? 'input' : 'change', renderAll);
+      });
+
+      document.getElementById('zones-search').addEventListener('input', renderAll);
+      document.getElementById('zones-risk-filter').addEventListener('change', renderAll);
+      document.getElementById('btn-add-zone').addEventListener('click', () => openZoneModal(null));
+      document.getElementById('btn-close-zone-modal').addEventListener('click', closeZoneModal);
+      document.getElementById('btn-cancel-zone-modal').addEventListener('click', closeZoneModal);
+
+      document.getElementById('zone-form').addEventListener('submit', e => {
+        e.preventDefault();
+        const editId = document.getElementById('zf-edit-id').value;
+        const id = document.getElementById('zf-id').value.trim();
+        const name = document.getElementById('zf-name').value.trim();
+        const grainType = document.getElementById('zf-grain').value.trim();
+        const batchId = document.getElementById('zf-batch').value.trim();
+        const quantitySacks = parseInt(document.getElementById('zf-sacks').value, 10) || 100;
+
+        if (editId) {
+          const z = state.zones.find(item => item.id === editId);
+          if (z) { z.name = name; z.grainType = grainType; z.batchId = batchId; z.quantitySacks = quantitySacks; }
+          showToast(`Updated Zone ${editId}`, 'success');
+        } else {
+          if (state.zones.some(item => item.id === id)) { showToast('Zone ID already exists.', 'error'); return; }
+          state.zones.push({
+            id, name, grainType, batchId, quantitySacks,
+            temperature: 29.5, humidity: 58.0, moisture: 920,
+            lastUpdated: new Date().toLocaleTimeString([], { hour12: false }),
+            webcamStatus: 'UNSCREENED', moldPercent: 0, dataSource: 'DEMO_SIMULATED',
+          });
+          showToast(`Added Zone ${id}`, 'success');
+        }
+        persistState();
+        closeZoneModal();
+        renderAll();
+      });
+
+      // Demo Sliders & Presets
+      function updateHwZoneDemo(patch) {
+        const z = state.zones.find(item => item.id === state.activeHardwareZoneId);
+        if (!z) return;
+        Object.assign(z, patch, { lastUpdated: new Date().toLocaleTimeString([], { hour12: false }) });
+        document.getElementById('slider-val-temp').textContent = `${z.temperature.toFixed(1)} °C`;
+        document.getElementById('slider-val-hum').textContent = `${Math.round(z.humidity)} %`;
+        document.getElementById('slider-val-moist').textContent = `${Math.round(z.moisture)} (${z.moisture >= state.thresholds.SAFE_MOISTURE ? 'Dry' : 'Wet'})`;
+        renderAll();
+      }
+      document.getElementById('toggle-jitter').addEventListener('change', e => { state.jitterEnabled = e.target.checked; });
+      document.getElementById('slider-temp').addEventListener('input', e => updateHwZoneDemo({ temperature: parseFloat(e.target.value) }));
+      document.getElementById('slider-hum').addEventListener('input', e => updateHwZoneDemo({ humidity: parseFloat(e.target.value) }));
+      document.getElementById('slider-moist').addEventListener('input', e => updateHwZoneDemo({ moisture: parseInt(e.target.value, 10) }));
+      document.getElementById('preset-safe').addEventListener('click', () => updateHwZoneDemo({ temperature: 29.0, humidity: 56.0, moisture: 960 }));
+      document.getElementById('preset-damp').addEventListener('click', () => updateHwZoneDemo({ temperature: 30.2, humidity: 64.0, moisture: 480 }));
+      document.getElementById('preset-heat').addEventListener('click', () => updateHwZoneDemo({ temperature: 39.5, humidity: 82.0, moisture: 890 }));
+
+      // Vision Controls
+      function syncVisionZoneFields() {
+        const z = state.zones.find(item => item.id === document.getElementById('vision-zone-select').value);
+        if (z) {
+          document.getElementById('vision-grain-input').value = z.grainType;
+          document.getElementById('vision-batch-input').value = z.batchId;
+        }
+      }
+      document.getElementById('vision-zone-select').addEventListener('change', syncVisionZoneFields);
+      document.getElementById('btn-close-cam-error').addEventListener('click', () => document.getElementById('vision-cam-error').classList.add('hidden'));
+
+      document.getElementById('btn-toggle-cam').addEventListener('click', () => state.camActive ? stopWebcam() : startWebcam());
+      document.getElementById('btn-switch-cam').addEventListener('click', () => {
+        if (state.videoDevices.length > 1) {
+          state.activeDeviceIndex = (state.activeDeviceIndex + 1) % state.videoDevices.length;
+        } else {
+          state.facingMode = state.facingMode === 'environment' ? 'user' : 'environment';
+        }
+        if (state.camActive) startWebcam();
+      });
+
+      document.getElementById('btn-capture-image').addEventListener('click', () => {
+        const video = document.getElementById('webcam-video');
+        if (!video.videoWidth) return;
+        const capCanvas = document.getElementById('captured-canvas');
+        capCanvas.width = video.videoWidth;
+        capCanvas.height = video.videoHeight;
+        capCanvas.getContext('2d').drawImage(video, 0, 0);
+        capCanvas.classList.remove('hidden');
+        document.getElementById('webcam-video').classList.add('hidden');
+        document.getElementById('webcam-overlay').classList.add('hidden');
+        document.getElementById('btn-retake-image').classList.remove('hidden');
+        document.getElementById('btn-rescreen-captured').classList.remove('hidden');
+        document.getElementById('btn-capture-image').disabled = true;
+        analyzeCapturedCanvas();
+      });
+
+      document.getElementById('btn-retake-image').addEventListener('click', () => {
+        state.currentCapture = null;
+        document.getElementById('captured-canvas').classList.add('hidden');
+        document.getElementById('detection-overlay-canvas').classList.add('hidden');
+        document.getElementById('mask-preview-wrapper').classList.add('hidden');
+        document.getElementById('btn-retake-image').classList.add('hidden');
+        document.getElementById('btn-rescreen-captured').classList.add('hidden');
+        document.getElementById('btn-save-vision-result').disabled = true;
+        if (state.camActive) {
+          document.getElementById('webcam-video').classList.remove('hidden');
+          document.getElementById('webcam-overlay').classList.remove('hidden');
+          document.getElementById('btn-capture-image').disabled = false;
+          document.getElementById('cam-status-badge').textContent = 'LIVE CAMERA';
+        } else {
+          document.getElementById('webcam-placeholder').classList.remove('hidden');
+          document.getElementById('cam-status-badge').textContent = 'CAMERA IDLE';
+        }
+      });
+
+      document.getElementById('btn-rescreen-captured').addEventListener('click', analyzeCapturedCanvas);
+
+      document.getElementById('input-upload-image').addEventListener('change', e => {
+        const file = e.target.files && e.target.files[0];
+        if (!file) return;
+        const reader = new FileReader();
+        reader.onload = ev => {
+          const img = new Image();
+          img.onload = () => {
+            if (state.camActive) stopWebcam();
+            const capCanvas = document.getElementById('captured-canvas');
+            const scale = Math.min(1, 960 / img.width);
+            capCanvas.width = Math.round(img.width * scale);
+            capCanvas.height = Math.round(img.height * scale);
+            capCanvas.getContext('2d').drawImage(img, 0, 0, capCanvas.width, capCanvas.height);
+            capCanvas.classList.remove('hidden');
+            document.getElementById('webcam-placeholder').classList.add('hidden');
+            document.getElementById('btn-retake-image').classList.remove('hidden');
+            document.getElementById('btn-rescreen-captured').classList.remove('hidden');
+            analyzeCapturedCanvas();
+          };
+          img.src = ev.target.result;
+        };
+        reader.readAsDataURL(file);
+        e.target.value = '';
+      });
+
+      document.getElementById('toggle-mask').addEventListener('change', e => {
+        state.showMask = e.target.checked;
+        if (state.currentCapture) {
+          document.getElementById('detection-overlay-canvas').classList.toggle('hidden', !state.showMask);
+          document.getElementById('mask-preview-wrapper').classList.toggle('hidden', !state.showMask);
+        }
+      });
+      document.getElementById('slider-dark-thresh').addEventListener('input', e => {
+        state.thresholds.DARKNESS_V = parseInt(e.target.value, 10);
+        document.getElementById('label-dark-thresh').textContent = state.thresholds.DARKNESS_V;
+      });
+      document.getElementById('slider-mold-thresh').addEventListener('input', e => {
+        state.thresholds.MOLD_PCT = parseInt(e.target.value, 10);
+        document.getElementById('label-mold-thresh').textContent = `${state.thresholds.MOLD_PCT}%`;
+      });
+
+      document.getElementById('btn-save-vision-result').addEventListener('click', () => {
+        const res = state.currentCapture;
+        if (!res) return;
+        const z = state.zones.find(item => item.id === res.zoneId);
+        if (!z) return;
+        z.grainType = res.grainType || z.grainType;
+        z.batchId = res.batchId || z.batchId;
+        z.moldPercent = res.affectedPct;
+        z.webcamStatus = res.classification === 'RED' ? 'SUSPECTED_MOLD' : res.classification === 'AMBER' ? 'UNCERTAIN' : 'FRESH';
+        state.inspectionHistory.unshift(res);
+        if (state.inspectionHistory.length > 25) state.inspectionHistory.pop();
+        persistState();
+        addEventLog(`Vision inspection saved for ${z.id} (${z.batchId}): ${res.classification} (${res.affectedPct.toFixed(1)}%, ${res.regionCount} regions)`, res.classification === 'RED' ? 'warning' : res.classification === 'GREEN' ? 'safe' : 'info');
+        showToast(`Inspection saved to ${z.id} (${z.batchId})`, 'success');
+        renderAll();
+      });
+
+      document.getElementById('btn-clear-vision-history').addEventListener('click', () => {
+        state.inspectionHistory = [];
+        persistState();
+        renderVisionHistory();
+      });
+
+      document.getElementById('btn-vision-serial-toggle').addEventListener('click', () => {
+        if (state.mode === 'serial') disconnectArduinoSerial();
+        else connectArduinoSerial();
+      });
+      document.getElementById('btn-test-red').addEventListener('click', () => { state.manualIndicatorOverride = 'RED'; renderAll(); });
+      document.getElementById('btn-test-green').addEventListener('click', () => { state.manualIndicatorOverride = 'GREEN'; renderAll(); });
+      document.getElementById('btn-test-amber').addEventListener('click', () => { state.manualIndicatorOverride = 'UNCERTAIN'; renderAll(); });
+      document.getElementById('btn-test-auto').addEventListener('click', () => { state.manualIndicatorOverride = null; renderAll(); });
+
+      // Alerts & Dispatch Export & Settings
+      document.getElementById('btn-clear-log').addEventListener('click', () => { state.eventLog = []; renderEventLog(); });
+      document.getElementById('btn-export-dispatch-csv').addEventListener('click', () => {
+        const ranked = getEvaluatedZones().sort((a, b) => a.dispatchRank - b.dispatchRank);
+        const rows = [['Rank', 'ZoneID', 'ZoneName', 'BatchID', 'GrainType', 'Sacks', 'TempC', 'HumidityPct', 'MoistureRaw', 'VisionStatus', 'PriorityScore', 'Action']];
+        ranked.forEach(z => rows.push([z.dispatchRank, z.id, `"${z.name}"`, z.batchId, `"${z.grainType}"`, z.quantitySacks, z.temperature.toFixed(1), z.humidity.toFixed(1), Math.round(z.moisture), z.webcamStatus, z.priorityScore, `"${z.recommendedAction}"`]));
+        const csv = rows.map(r => r.join(',')).join('\n');
+        const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = 'smart_grain_guard_dispatch_ranking.csv';
+        a.click();
+        URL.revokeObjectURL(url);
+        showToast('Exported dispatch ranking CSV.', 'success');
+      });
+
+      ['alerts-zone-filter', 'alerts-severity-filter', 'alerts-date-filter', 'analytics-zone-filter', 'analytics-date-filter'].forEach(id => {
+        const el = document.getElementById(id);
+        if (el) el.addEventListener('change', renderAll);
+      });
+      document.getElementById('btn-export-analytics-csv').addEventListener('click', () => {
+        const rows = [['ZoneID', 'ZoneName', 'BatchID', 'GrainType', 'StorageDays', 'TempC', 'HumidityPct', 'ProbeRaw', 'Source', 'LastUpdated']];
+        state.zones.forEach(z => rows.push([z.id, `"${z.name}"`, z.batchId, `"${z.grainType}"`, z.storageDays || 0, z.temperature.toFixed(1), z.humidity.toFixed(1), Math.round(z.moisture), z.dataSource, z.lastUpdated]));
+        const csv = rows.map(r => r.join(',')).join('\n');
+        const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url; a.download = 'smart_grain_guard_analytics.csv'; a.click();
+        URL.revokeObjectURL(url);
+        showToast('Exported analytics CSV.', 'success');
+      });
+      document.getElementById('btn-save-vision-prefs').addEventListener('click', () => {
+        state.thresholds.DARKNESS_V = parseInt(document.getElementById('set-dark-v').value, 10) || 85;
+        state.thresholds.MOLD_PCT = parseInt(document.getElementById('set-mold-pct').value, 10) || 15;
+        document.getElementById('slider-dark-thresh').value = state.thresholds.DARKNESS_V;
+        document.getElementById('label-dark-thresh').textContent = state.thresholds.DARKNESS_V;
+        document.getElementById('slider-mold-thresh').value = state.thresholds.MOLD_PCT;
+        document.getElementById('label-mold-thresh').textContent = `${state.thresholds.MOLD_PCT}%`;
+        persistState();
+        showToast('Camera & inspection preferences saved.', 'success');
+      });
+      document.getElementById('btn-settings-add-zone').addEventListener('click', () => openZoneModal(null));
+      document.getElementById('btn-save-thresholds').addEventListener('click', () => {
+        state.staleTimeoutSec = parseInt(document.getElementById('set-stale-sec').value, 10) || 15;
+        state.thresholds.MAX_TEMP = parseFloat(document.getElementById('set-max-temp').value) || 35;
+        state.thresholds.MAX_HUM = parseFloat(document.getElementById('set-max-hum').value) || 70;
+        state.thresholds.SAFE_MOISTURE = parseInt(document.getElementById('set-safe-moist').value, 10) || 700;
+        persistState();
+        renderAll();
+        showToast('Thresholds updated across all zones.', 'success');
+      });
+      document.getElementById('btn-reset-defaults').addEventListener('click', () => {
+        state.zones = createDefaultZones();
+        state.thresholds = { ...DEFAULT_THRESHOLDS };
+        state.activeHardwareZoneId = 'Z-01';
+        persistState();
+        renderAll();
+        showToast('Reset to 5 default storage zones.', 'info');
+      });
+
+      // Bootstrap
+      window.addEventListener('load', () => {
+        initCharts();
+        const initRoute = window.location.hash || (ROUTES[window.location.pathname] ? '#' + window.location.pathname : '#/dashboard');
+        navigateTo(initRoute);
+        renderAll();
+        syncVisionZoneFields();
+        addEventLog('Smart Grain Guard multi-zone platform initialized in Demo Mode.', 'info');
+        runDemoTick();
+        setInterval(runDemoTick, 2000);
+      });
+    })();
+  </script>
+</body>
+</html>
